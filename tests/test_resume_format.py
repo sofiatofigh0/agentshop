@@ -93,8 +93,18 @@ class AtsRules(unittest.TestCase):
         self.assertIn('"Director of Product, Payments" becomes "Senior Product Manager, Payments"',
                       RESUME)
 
-    def test_the_summary_repeats_the_title(self):
-        self.assertIn("The Summary's first sentence repeats the same title", RESUME)
+    def test_the_summary_is_optional_and_repeats_the_title_when_present(self):
+        self.assertIn("It is optional", RESUME)
+        self.assertIn("When there is a Summary, its first sentence repeats the same title", RESUME)
+
+    def test_sections_follow_the_brief_s_order(self):
+        """Experience straight after the header; Skills compact, at the end."""
+        order = [RESUME_PROMPT.index(h) for h in
+                 ("## Summary", "## Work Experience", "## Education", "## Projects", "## Skills")]
+        self.assertEqual(order, sorted(order))
+
+    def test_roles_are_always_reverse_chronological(self):
+        self.assertIn("Roles go newest first in every version", RESUME)
 
     def test_dates_icons_urls_and_education_flags(self):
         self.assertIn("Month Year - Month Year", RESUME)
@@ -130,6 +140,48 @@ class Rendering(unittest.TestCase):
             check = ats.pdf_text_check(path, [{"term": "advisor summarization", "aliases": []},
                                               {"term": "eval framework", "aliases": []}])
         self.assertTrue(check["ok"], check)
+
+
+BRIEF_ORDER = """# Jane Example
+**Product Manager**
+New York · jane@example.com · 555-0100
+
+## Work Experience
+### AI Product Manager — Acme | March 2024 - Present
+- **Advisor summarization** — Translated advisor research into three LLM templates.
+- Managed three to four concurrent initiatives and pitched investments to the CEO.
+
+### Product Manager — Beta | October 2022 - February 2024
+- **Partner integrations** — Led CRM integrations that grew partner supply 39%.
+
+## Education
+**BA, Economics**
+State University · September 2015 - May 2019
+
+## Skills
+- Product Strategy
+- SQL
+"""
+
+
+class BriefLayout(unittest.TestCase):
+    """No Summary, Skills last: what the new prompt asks for still renders and parses."""
+
+    def test_fits_one_page_in_both_copies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for style in ("resume", "resume_designed"):
+                pages, _ = documents.fit_pdf(BRIEF_ORDER, os.path.join(tmp, style + ".pdf"), style)
+                self.assertEqual(pages, 1, style)
+
+    def test_format_checks_pass_without_a_summary(self):
+        problems = [c for c in ats.format_checks(BRIEF_ORDER)
+                    if c["check"].lower().startswith(("sections", "headings")) and not c["ok"]]
+        self.assertEqual(problems, [])
+
+    def test_the_title_report_knows_there_is_no_summary(self):
+        title = ats.title_match("Product Manager", BRIEF_ORDER)
+        self.assertTrue(title["exact"])
+        self.assertFalse(title["has_summary"])
 
 
 class ScoringIsUnaffected(unittest.TestCase):

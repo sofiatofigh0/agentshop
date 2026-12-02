@@ -196,6 +196,39 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(any("resume_designed.pdf could not be written" in line
                             for line in self.progress))
 
+    def test_the_map_s_version_reaches_every_writer_and_the_record(self):
+        fake = Fake()
+        fake.texts["evidence_map"] = "RESUME VERSION: ai_pm\n\n" + EVIDENCE
+        package = self.run_pipeline(fake)
+        for step in ("resume", "cover_letter", "strategy"):
+            self.assertIn("RESUME VERSION FOR THIS RUN: ai_pm", fake.inputs[step][0], step)
+        # The choice rides on the step instructions, never the cached prefix.
+        self.assertNotIn("RESUME VERSION FOR THIS RUN", gen.STABLE_PREFIX)
+        self.assertEqual(package["resume_version"]["version"], "ai_pm")
+        self.assertEqual(package["resume_version"]["source"], "evidence_map")
+        with open(os.path.join(package["run_dir"], "run.json")) as handle:
+            self.assertEqual(json.load(handle)["resume_version"]["version"], "ai_pm")
+        self.assertIn("resume version: AI Product Manager", self.progress)
+        self.assertEqual(package["generation_calls"], 6)   # no extra call for routing
+
+    def test_a_silent_map_falls_back_to_keywords(self):
+        fake = Fake()
+        package = self.run_pipeline(fake)   # EVIDENCE names no version; "JD text" has no signals
+        self.assertEqual(package["resume_version"]["version"], "general_pm")
+        self.assertEqual(package["resume_version"]["source"], "keyword_fallback")
+        self.assertTrue(any("keyword fallback" in line for line in self.progress))
+
+    def test_the_playbook_is_in_the_cached_prefix(self):
+        self.assertIn("RESUME PLAYBOOK", gen.STABLE_PREFIX)
+        self.assertIn('"deployment_strategist"', gen.STABLE_PREFIX)
+        self.assertIn("RESUME VERSION:", gen.EVIDENCE_MAP_PROMPT)
+        self.assertIn("## Selected experience", gen.EVIDENCE_MAP_PROMPT)
+
+    def test_unconfirmed_claims_never_reach_the_model(self):
+        for blocked in ("18% mobile buyer retention", "48 hours to 24 hours",
+                        "voting mechanism", "~600-1,000 comments"):
+            self.assertNotIn(blocked, gen.STABLE_PREFIX)
+
     def test_no_rephrasing_when_already_at_target(self):
         fake = Fake(resume=FULL)
         package = self.run_pipeline(fake)

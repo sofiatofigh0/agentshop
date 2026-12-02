@@ -368,6 +368,9 @@ EVIDENCE_FIELDS = frozenset({
     # what was done
     "claim", "claims", "actions", "results", "problem", "summary", "story",
     "lessons", "fact", "career_narrative",
+    # why it was done, and how it was decided
+    "context", "discovery", "business_case", "alternatives", "root_causes",
+    "rationale", "owned", "shared", "demonstrates",
     # what it was done with
     "skills", "keywords", "technologies", "tools", "technical", "ai",
     "product", "domain", "domains", "collaboration", "items",
@@ -563,13 +566,15 @@ def title_match(posting_title: str, resume_md: str) -> dict:
     headline = _norm(resume)
     full = bool(posting_title) and _exact(posting_title, headline) > 0
     exact = full or (bool(core) and _exact(core, headline) > 0)
-    in_summary = bool(core) and _exact(core, _norm(section_text(resume_md, "summary"))) > 0
+    summary = section_text(resume_md, "summary")
+    in_summary = bool(core) and _exact(core, _norm(summary)) > 0
     wanted = [w for w in _norm(posting_title).split() if w not in _STOP]
     have = set(headline.split())
     shared = [w for w in wanted if w in have]
     return {
         "posting": posting_title, "core": core, "resume": resume,
-        "exact": exact, "full": full, "in_summary": in_summary, "shared": shared,
+        "exact": exact, "full": full, "in_summary": in_summary,
+        "has_summary": bool(summary.strip()), "shared": shared,
         "ratio": (len(shared) / len(wanted)) if wanted else None,
     }
 
@@ -916,6 +921,8 @@ def report(extracted: dict, resume: dict, letter: dict, target: int,
              "the bank supports the title honestly, use it exactly."),
             "",
             ("The Summary repeats it." if title.get("in_summary")
+             else "There is no Summary, so the title line carries the title alone."
+             if not title.get("has_summary")
              else "The Summary does not repeat it; its first sentence is the place to."),
             "",
         ]

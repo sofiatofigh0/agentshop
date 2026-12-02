@@ -6,6 +6,7 @@ Nothing in here is agentic. There is no loop and no tool use — Python calls th
 model in a fixed order and writes files to fixed paths:
 
     evidence map  ->  resume draft  ->  [rephrasing pass]
+    + version choice
     + ATS keywords
                   ->  cover letter
                   ->  application strategy
@@ -19,6 +20,13 @@ The evidence map comes first on purpose. Asking for a resume directly produces
 keyword stuffing; asking first "which requirement does each experience actually
 answer, and how strongly" forces the selection to be justified before any prose
 gets written.
+
+The same call chooses which of the four resume versions in resume_versions.py
+fits the posting (General PM, AI PM, Technical / Platform PM, Deployment
+Strategist) and plans the bullets: which projects, in what order, with which
+angle and metric. Python reads the choice back and names it to every writer, so
+the resume, cover letter and strategy all position the candidate the same way.
+It costs no extra call: the map was already reading the posting against the bank.
 
 The ATS pass runs the other way round from the tools it borrows the idea from.
 Simplify and Jobscan score a resume against the posting's terms and tell the
@@ -53,6 +61,7 @@ from documents import fit_pdf, page_count, write_pdf
 import ats
 import lessons
 import models
+import resume_versions
 
 from candidate_profile import CANDIDATE_PROFILE
 from experience_bank import EXPERIENCE_BANK, missing_fields
@@ -92,6 +101,7 @@ def _generation_facts() -> str:
     """
     bank = copy.deepcopy(EXPERIENCE_BANK)
     for role in bank["roles"]:
+        role.pop("possible_metric_to_validate", None)
         for project in role["projects"]:
             project.pop("possible_metric_to_validate", None)
     for project in bank["personal_projects"]:
@@ -105,6 +115,7 @@ STORIES: list = []
 BANK_FOR_MATCHING: dict = {}
 FACTS = _generation_facts()
 PROFILE = json.dumps(CANDIDATE_PROFILE, indent=2)
+PLAYBOOK = json.dumps(resume_versions.PLAYBOOK, indent=2)
 
 # The bank as running text, for deciding which missing keywords are even worth
 # a look. Built from the same trimmed copy the model sees, so an unconfirmed
@@ -143,10 +154,19 @@ Claims also carry a `type` that governs how precisely you may state them:
 Other fields:
 
   framing         approved interpretations. Safe to use.
+  decisions       product decisions with their rationale. Safe to use, and the
+                  product-judgement evidence a resume should foreground.
+  origination     who first identified the work. Never claim to have originated
+                  something whose origination says otherwise.
+  owned / shared  what the candidate owned alone vs. with others. A shared item
+                  is never written as a solo achievement.
+  status          "in_development" work is written in the present tense and
+                  claims no outcome.
   metric_variants separate measurements of ONE project. Choose exactly one per
                   bullet, guided by its `use_when`. Never combine, sum, or
                   present two as if they measure the same thing.
-  metric_warning / caveat / note / label_rule / scale_caveat / positioning
+  metric_warning / caveat / note / label_rule / ownership_note / status_rule /
+  positioning / restrictions
                   restrictions on how something may be said. Obey them exactly.
 
 You may improve framing aggressively. You may never manufacture a number.
@@ -210,6 +230,12 @@ EXPERIENCE BANK — the only source of facts about this candidate:
 
 CANDIDATE PREFERENCES — context for tone and motivation, never a source of facts:
 {PROFILE}
+
+RESUME PLAYBOOK — how to position the bank's evidence for a posting: the four
+resume versions, how to choose between them, which projects each leads with, and
+how bullets are written. Guidance on selection and emphasis, never a source of
+facts:
+{PLAYBOOK}
 """
 
 
@@ -315,10 +341,31 @@ def _call(step: str, instructions: str, user: str, context: str = "",
 # Step 1: requirement -> evidence map
 # --------------------------------------------------------------------------
 
-EVIDENCE_MAP_PROMPT = """You map job requirements to concrete evidence.
+EVIDENCE_MAP_PROMPT = """You map job requirements to concrete evidence and
+decide how this candidate should be positioned for the role.
 
-Read the job description and produce a markdown table with one row per
-important requirement, strongest first:
+The FIRST line of your answer is exactly:
+
+RESUME VERSION: <one of general_pm, ai_pm, technical_pm, deployment_strategist>
+
+Choose it with the RESUME PLAYBOOK's routing rules: by the product mandate and
+the problem the hiring manager is hiring to solve, not by the job title.
+
+Then these sections, in order:
+
+## Role analysis
+Five to eight one-line bullets: primary product mandate, customer type,
+business model, product maturity, technical depth required, how central AI is,
+commercial responsibility, seniority, and — last — the hiring manager's problem
+in one sentence.
+
+## Version choice
+Two or three lines: why this version, the runner-up and why it lost, and which
+of the version's sub_tailoring entries applies (or "none"). If the posting is
+senior, say which portfolio-level evidence must be prominent.
+
+## Requirements
+A markdown table with one row per important requirement, strongest first:
 
 | Requirement | Priority | Evidence | Where it comes from | Metric | Strength | Gap |
 
@@ -338,9 +385,25 @@ it. At most 12 rows: fold minor requirements into the row they belong to rather
 than giving each its own. Every cell is a phrase, not a sentence; the writers
 need the pointer, not the prose, and the full facts are in the bank.
 
-After the table, write two short sections, a few lines each: "Strongest
-angles" (the two or three rows to build the whole application around) and
-"Real gaps" (what genuinely isn't there).
+## Selected experience
+The resume plan the writer will follow, per employer, newest employer first,
+using the chosen version's allocation as the bullet count. One line per bullet:
+
+- <project id from the bank> — <the angle: which part of the work to emphasize
+  for THIS posting> — <the one metric to use, or "no metric">
+
+Order the bullets by relevance to this posting, starting from the version's
+`lead` list; swap in an `optional` project only when it answers a requirement
+better. For Axial, say whether the scope bullet (promotion, concurrent
+initiatives, executive pitches) is included. Then one line, "Left out:",
+naming the projects deliberately omitted and why in a few words. Never select
+something the bank marks as unconfirmed — it is not in the bank you see.
+
+## Strongest angles
+The two or three rows to build the whole application around.
+
+## Real gaps
+What genuinely isn't there.
 """
 
 # Added to the evidence map only on a stretch run. The table above stays
@@ -373,49 +436,62 @@ def build_evidence_map(context: str, guidance: str = "", stretch: str = "") -> t
 
 RESUME_PROMPT = """You write tailored resumes in clean markdown.
 
-Write a resume for this specific job, guided by the evidence map you are given.
-Rows marked STRONG earn the most space and the highest position; rows marked
-NONE must not be papered over.
+Write a resume for this specific job. The evidence map you are given has chosen
+the resume version and planned the bullets under "Selected experience": write
+those bullets, under those employers, in that order, with those angles and
+metrics. Rows marked STRONG earn the most space; rows marked NONE must not be
+papered over. Follow the RESUME PLAYBOOK's writing_rules and the chosen
+version's identity, emphasis and deprioritize lists.
 
-Emit EXACTLY this structure. It is set in one column, in this order, as the
-copy uploaded to applicant tracking systems — a screening system reads the page
-as one stream of text and files each section by its heading, so the headings,
-their order and the first three lines all matter. The same text is also set as
-a two-column designed copy for people.
+Emit EXACTLY this structure, in this order. It is set in one column as the copy
+uploaded to applicant tracking systems — a screening system reads the page as
+one stream of text and files each section by its heading, so the headings and
+the first three lines matter. The same text is also set as a two-column
+designed copy for people.
 
 # <full name>
 **<the posting's exact job title — see "The title line" below>**
 <one contact line, items separated by " · ">
 
 ## Summary
-<three or four lines of prose, aimed at this role; the first sentence uses the
-title line's title, verbatim>
-
-## Skills
-- <six to nine short skill phrases, most relevant first>
+<optional: two or three lines establishing the chosen version's identity; the
+first sentence uses the title line's title, verbatim>
 
 ## Work Experience
 ### <Role> — <Company> | <dates>
 <optional single line describing the employer or scope>
-- **<project, two or three words>** — <what was done, and what came of it>
-- **<project, two or three words>** — <what was done, and what came of it>
+- **<project, two or three words>** — <problem, decision, outcome>
+- **<project, two or three words>** — <problem, decision, outcome>
 
 ### <Role> — <Company> | <dates>
 - <a plain bullet, where the work was not one discrete project>
-
-## Projects
-- **<name>** — <one line>
 
 ## Education
 **<credential>**
 <institution> · <dates>
 
+## Projects
+- **<name>** — <one line>
+
+## Skills
+- <six to ten short skill phrases, most relevant first>
+
+The Summary:
+- It is optional. Include it when it sharpens the version's identity for this
+  posting — a career-shifting identity such as AI PM, or a posting that leans on
+  a domain the bullets alone do not make obvious. Leave it out when the
+  experience bullets already establish the right identity and the space buys a
+  stronger bullet. When included, keep it to two or three lines, adapt the
+  version's summary_hint rather than copying it, and never use the banned
+  phrases.
+
 The title line:
-- It is the posting's own job title, word for word. If the posting says
-  "Senior Product Manager", the line says "Senior Product Manager" — not
-  "Product Lead", not "AI Product Manager", not a creative variant. Recruiters
-  find candidates by searching the tracking system for the title, and that
-  match is literal: a synonym is simply not found.
+- It is the posting's own job title, word for word — the role-specific
+  headline. If the posting says "Senior Product Manager", the line says
+  "Senior Product Manager" — not "Product Lead", not "AI Product Manager", not
+  a creative variant. Recruiters find candidates by searching the tracking
+  system for the title, and that match is literal: a synonym is simply not
+  found.
 - It fits on one line at 42 characters. When the full title is longer, keep
   its core — the words before the first comma, dash or bracket — exactly as
   the posting writes them ("Senior Product Manager, Generative AI Platform
@@ -427,8 +503,8 @@ The title line:
   PMs — replace only that level with the highest one they do support and keep
   the posting's other words ("Director of Product, Payments" becomes "Senior
   Product Manager, Payments").
-- The Summary's first sentence repeats the same title in a true sentence,
-  because some systems weight the summary as heavily as the headline.
+- When there is a Summary, its first sentence repeats the same title in a true
+  sentence, because some systems weight the summary as heavily as the headline.
 
 Rules for that structure:
 - The contact line must include the portfolio URL and, when one is set, its
@@ -436,31 +512,37 @@ Rules for that structure:
   Write every URL as plain text (sofia-tofigh.netlify.app), never as a
   markdown link: a parser stores the text it can read, not the link behind a
   label.
-- Use exactly the section headings shown — Summary, Skills, Work Experience,
-  Projects, Education. A parser files each section by its heading; one it does
+- Use exactly the section headings shown — Summary, Work Experience, Education,
+  Projects, Skills. A parser files each section by its heading; one it does
   not recognise lands in a field nobody searches.
 - No icons, emoji, symbols or decorative characters anywhere — no phone or
   envelope glyphs, stars, checkmarks or arrows. To a parser they are noise,
   and next to contact details they can garble the details themselves.
 - Open each Experience bullet with the project it is about, in two or three
-  words, bold, then an em dash: "**Advisor summarization** — Shipped an LLM
-  pipeline that...". A reviewer scans the left edge of the bullets before
-  reading a single full sentence, and those labels are what tell them the
-  kinds of problems this candidate has worked on.
-    - The label names the project, not the candidate's role in it, and it is
-      the experience bank's own name for that project, shortened. Never invent
-      a project, a product name or a codename to have something to put there.
+  words, bold, then an em dash: "**Advisor summarization** — Translated
+  advisor research into...". A reviewer scans the left edge of the bullets
+  before reading a single full sentence, and those labels are what tell them
+  the kinds of problems this candidate has worked on. That label is the only
+  bold text inside a bullet.
+    - The label names the project, not the candidate's role in it. Use the
+      bank's `label` for that project, or its name shortened. Never invent a
+      project, a product name or a codename to have something to put there.
     - Two or three words. A label long enough to wrap is a headline, not a
       signpost, and it costs the line the evidence needs.
     - Label and sentence stay on one line together wherever the content
       allows it.
 - Do NOT label a bullet that is not about one discrete project. Ongoing
-  responsibilities, ways of working, and advisory or consulting engagements
+  responsibilities, portfolio scope (promotion, concurrent initiatives,
+  executive pitches), ways of working, and advisory or consulting engagements
   described as a kind of work rather than a thing that shipped all stay plain
   sentences — the Confluent consulting work is the clear case. A label on work
   that was not a project reads as padding and tells the reviewer nothing.
-- Roles go newest first UNLESS a less recent role is markedly more relevant to
-  this job, in which case lead with that one.
+- Each bullet is one to three lines and shows, where it can, the problem, the
+  product decision or ownership, and the outcome — the decision is what makes
+  it read as product management rather than delivery. In-development work is
+  in the present tense with no outcome.
+- Roles go newest first in every version: JPMorgan Chase, then Axial, then
+  Confluent. Space, not position, is how a version favours an employer.
 - The pipe before the dates is required — it is how the renderer places
   them. Keep every date exactly as the bank states it, which gives one format
   throughout: Month Year - Month Year. Never mix formats ("Jan 2020",
@@ -470,16 +552,20 @@ Rules for that structure:
   entry marked `include: "when_relevant"` only when its `use_when` genuinely
   fits this posting. Newest first. Where the bank gives only a year, write
   only the year; never invent a month.
-- Keep Summary and Skills short: the designed copy sets Summary, Skills and
-  Education in a narrow column that must not outrun the one beside it.
-- Omit Projects entirely if nothing there answers a requirement.
+- Skills come from the chosen version's skills list, filtered to what this
+  posting rewards and the bank supports. Keep Summary, Skills and Education
+  short: the designed copy sets them in a narrow column that must not outrun
+  the one beside it.
+- Omit Projects entirely if nothing there answers a requirement or the
+  version says to omit it.
 - No other top-level sections.
 
 This is a document the candidate submits to an employer. It must contain ONLY
 the resume. Never add a section assessing fit, listing gaps, weaknesses,
-caveats, "honest notes", or anything else addressed to the candidate rather
-than the employer — the gaps belong in the evidence map and the strategy
-document, which the employer never sees. End after the last resume section.
+caveats, "honest notes", the version name, or anything else addressed to the
+candidate rather than the employer — the gaps belong in the evidence map and
+the strategy document, which the employer never sees. End after the last
+resume section.
 """
 
 
@@ -597,6 +683,7 @@ Write a strategy document in markdown with exactly these sections, in order:
 
 ## Recommendation
 ## Why
+## Resume version and tailoring decisions
 ## Top 5 reasons this candidate fits
 ## Top 3 gaps or risks
 ## What to emphasize in the application
@@ -604,6 +691,15 @@ Write a strategy document in markdown with exactly these sections, in order:
 ## Likely interview questions
 ## What NOT to emphasize
 ## Company-specific notes from research
+## Claims to check before sending
+
+Under "Resume version and tailoring decisions", name the version the evidence
+map chose and why in one line, then the major tailoring decisions — what leads
+under each employer, what was deliberately left out, which metric was chosen
+where. Under "Claims to check before sending", list the specific claims in the
+plan that rest on approximations, attribution caveats ("contributing to"),
+estimates or targets, so the candidate can confirm each before submitting —
+three to six lines, or "None." if there are none.
 
 Under "Likely interview questions", give six, each on its own line, naming the
 specific experience from the bank that should answer it. Under "Company-
@@ -621,13 +717,13 @@ Be direct about the gaps. A brief that only flatters is useless.
 
 
 def write_strategy(context: str, evidence_map: str, recommendation: str,
-                   reasoning: str) -> tuple:
+                   reasoning: str, guidance: str = "") -> tuple:
     user = (
         f"EVIDENCE MAP:\n{evidence_map}\n\n"
         f"THE AGENT'S VERDICT: {recommendation}\nITS REASONING: {reasoning}\n\n"
         f"PREPARED INTERVIEW STORIES:\n{json.dumps(STORIES, indent=2)}"
     )
-    return _call("strategy", STRATEGY_PROMPT, user, context)
+    return _call("strategy", STRATEGY_PROMPT + guidance, user, context)
 
 
 # --------------------------------------------------------------------------
@@ -853,12 +949,22 @@ def generate_application_package(
     keywords = extracted["keywords"]
     keyword_block = ats.prompt_block(extracted, BANK_PROSE)
 
+    # Which of the four resume versions this posting gets. The map chose it;
+    # Python reads it back so every writer is told the same thing, and falls
+    # back to a plain keyword score if the map did not state one cleanly.
+    routing = resume_versions.route(evidence_map, job_description)
+    version_block = resume_versions.version_instructions(routing["version"])
+    progress(f"resume version: {routing['label']}"
+             + ("" if routing["source"] == "evidence_map"
+                else " (the evidence map named none — chosen by keyword fallback)"))
+
     # The evidence map is the only step the rest depends on. After it, the
     # resume chain, the cover letter and the strategy share no inputs, so they
     # run at the same time rather than one after another — the same calls, the
     # same cost, roughly the time of three.
     def resume_chain():
-        draft = run(write_resume(context, evidence_map, guidance + keyword_block), "resume")
+        draft = run(write_resume(context, evidence_map, guidance + version_block + keyword_block),
+                    "resume")
         pass_info = None
 
         # One more call, only when it can honestly buy something: the draft
@@ -889,13 +995,15 @@ def generate_application_package(
         return draft, pass_info
 
     def cover_letter_step():
-        text = run(write_cover_letter(context, evidence_map, guidance + keyword_block),
+        text = run(write_cover_letter(context, evidence_map,
+                                      guidance + version_block + keyword_block),
                    "cover letter")
         progress("cover letter written.")
         return text
 
     def strategy_step():
-        text = run(write_strategy(context, evidence_map, recommendation, reasoning), "strategy")
+        text = run(write_strategy(context, evidence_map, recommendation, reasoning,
+                                  version_block), "strategy")
         progress("application strategy written.")
         return text
 
@@ -971,6 +1079,7 @@ def generate_application_package(
         "job_description": job_description,
         "research_performed": bool(research),
         "written_as_stretch": bool(stretch),
+        "resume_version": routing,
         "ats": ats_scores,
         "generation_usd": spend.dollars(),
     })
@@ -978,6 +1087,7 @@ def generate_application_package(
     return {
         "run_dir": run_dir,
         "files": files,
+        "resume_version": routing,
         "ats": ats_scores,
         "generation_calls": spend.calls,
         "input_tokens": spend.input_tokens,

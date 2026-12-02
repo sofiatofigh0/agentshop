@@ -7,6 +7,9 @@ Kept deliberately separate from experience_bank.py:
                           are written. Preference, not evidence.
     experience_bank.py    the only source of factual claims about her work.
 
+    resume_versions.py    how that evidence is positioned for one posting:
+                          the four resume versions, routing, writing rules.
+
 Nothing here may become a factual claim about Sofia's work history.
 
 Load-bearing key names: `hard_constraints` and `strong_preferences` are
@@ -19,15 +22,22 @@ CANDIDATE_PROFILE = {
     "location": "New York, NY",
 
     "positioning": (
-        "AI Product Manager / Senior Product Manager with an unusually technical "
-        "foundation. Builds LLM-powered products, evaluation systems, workflow "
-        "automation, API integrations, marketplace products and data-informed user "
-        "experiences."
+        "A commercially minded, technically fluent product manager: identifies "
+        "opportunities, defines product strategy, makes investment decisions, "
+        "prioritizes competing opportunities, runs customer research and drives "
+        "measurable customer and business outcomes. Technical fluency and hands-on "
+        "applied AI are the differentiators, not the identity. The goal of the "
+        "current search is more interviews for product management roles — PM, AI "
+        "PM, Senior PM, Technical PM, Growth PM, Platform PM — not only for "
+        "deployment and AI-strategy roles, which the existing resume already wins."
     ),
 
     "career_narrative": (
-        "Technical consulting/engineering -> marketplace Product Manager -> enterprise "
-        "AI Product Manager. Worth using often: it explains why she moves comfortably "
+        "A product manager who built a technical foundation first and then "
+        "specialized in AI: Confluent (technical foundation, enterprise customers) -> "
+        "Axial (autonomous customer-facing marketplace PM) -> JPMorgan Chase (applied "
+        "and agentic AI). Never a technical consultant who drifted into "
+        "implementation. Worth using often: it explains why she moves comfortably "
         "between users, business problems, data, AI systems and engineering."
     ),
 
@@ -101,14 +111,17 @@ CANDIDATE_PROFILE = {
     # -----------------------------------------------------------------------
     "role_preferences": {
         "primary_targets": [
-            "AI Product Manager",
-            "Senior Product Manager",
-            "Agent / agentic product roles",
-            "Forward Deployed AI / Product roles",
-            "Technical product roles",
+            "Product Manager / Senior Product Manager — B2B SaaS, marketplace, growth, fintech, workflow",
+            "AI Product Manager — applied, generative, agentic, evaluation",
+            "Technical / Platform Product Manager — APIs, integrations, data, AI platform",
             "High-ownership startup product roles",
+            "Deployment Strategist / Forward Deployed AI roles — still attractive; resumes for these use the deployment_strategist version, never the PM versions",
             "Product Operations roles — selectively, only when they include real product/AI ownership",
         ],
+        "senior_roles": (
+            "Senior PM roles are in scope, but be selective where a posting requires "
+            "seven or more years of direct PM experience: she has ~4."
+        ),
         "not_targeting": [
             "Pure project management",
             "Purely administrative product operations",
@@ -126,7 +139,8 @@ CANDIDATE_PROFILE = {
         "Shipped customer-facing generative AI in a marketplace before most PMs had touched it, with guardrails and a quality fallback rather than a demo",
         "Has actually built LLM evaluation: rubrics, LLM-as-judge, hard-fail thresholds, and the harder upstream work of defining what correct means",
         "Replaced a failing legacy ML system with LLM + RAG and measured the result in operational hours, not model metrics",
-        "Owned a genuinely multi-sided marketplace end to end — supply, discovery, documents, funnel, mobile, notifications",
+        "Autonomous product ownership across a multi-sided marketplace — originated and pitched investments to the CEO, then grew supply 39% from strategic partners and helped lift pursuit-to-CIM conversion from 35% to 58%",
+        "Product judgement with visible trade-offs: default-on automation with opt-out, API over CSV, responsive before native, a narrow AI MVP to isolate impact",
         "Ships AI agents by hand outside work, without a framework, including an eval harness",
         "Moves fluently between users, business problems, data, AI systems and engineers rather than specialising in one",
         "Trilingual, raised across New York and Tehran — use selectively, see personal_background_policy",
@@ -209,63 +223,10 @@ CANDIDATE_PROFILE = {
         ),
     },
 
-    "resume_writing_rules": {
-        "bullet_shape": "ACTION + DIFFICULTY/CONTEXT + RESULT",
-        "good_example": (
-            "Replaced a legacy ML classifier with an LLM + RAG pipeline processing "
-            "400-500 monthly advisor submissions, cutting manual triage ~80%."
-        ),
-        "bad_example": "Responsible for implementing an AI feedback classification system.",
-        "preferred_verbs": [
-            "built", "shipped", "redesigned", "replaced", "launched", "led",
-            "automated", "reduced", "increased", "designed", "evaluated",
-        ],
-        "use_sparingly": ["owned — keep it meaningful by using it rarely"],
-        "avoid_verbs": [
-            "collaborated", "supported", "helped — unless that genuinely reflects limited ownership",
-        ],
-        "no_responsibilities_only_bullets": True,
-    },
-
-    # Which evidence leads, by kind of role. Pointers into the experience bank.
-    "emphasis_by_role_family": {
-        "ai_or_agent": [
-            "JPM AI feedback classification",
-            "JPM LLM evaluation framework",
-            "JPM meeting summarization",
-            "Axial AI-generated deal headlines",
-            "Personal agent projects",
-            "Confluent technical background",
-        ],
-        "marketplace": [
-            "Axial partner API supply integrations",
-            "Axial mobile redesign",
-            "Axial NDA/CIM workflows",
-            "Axial marketplace analytics",
-            "Matching and funnel work",
-        ],
-        "technical_or_platform": [
-            "Confluent — lead with this, expanded rather than compressed",
-            "Axial partner API integrations",
-            "Axial notification infrastructure",
-            "JPM RAG / AI systems",
-            "Analytics and instrumentation work",
-        ],
-        "forward_deployed": [
-            "Confluent enterprise consulting — lead with this",
-            "JPM advisor discovery",
-            "JPM AI iterations",
-            "Axial customer and workflow work",
-        ],
-        "startup_or_founding": [
-            "Breadth across product surfaces",
-            "Comfort with ambiguity",
-            "Shipping record at Axial",
-            "Hands-on AI and side projects",
-            "Technical background",
-            "Willingness to work across product / operations / engineering boundaries",
-        ],
-    },
+    # How resumes are written and which evidence leads for which kind of role
+    # now live in resume_versions.py (WRITING_RULES and VERSIONS). They used to
+    # sit here, and two copies of the rules would drift apart.
+    "resume_rules_location": "resume_versions.py — PLAYBOOK, shown to every writer as RESUME PLAYBOOK",
 
     "personal_background_policy": (
         "Personal background never appears in a resume by default. Use it only where "
@@ -277,7 +238,8 @@ CANDIDATE_PROFILE = {
     ),
 
     "tailoring_rule": (
-        "There is no single best resume. The resume must change meaningfully by role: "
-        "see emphasis_by_role_family and the role_preferences targets."
+        "There is no single best resume. Each posting gets one of four versions — "
+        "general_pm, ai_pm, technical_pm, deployment_strategist — chosen by the "
+        "product mandate, and the versions differ in substance, not only in summary."
     ),
 }

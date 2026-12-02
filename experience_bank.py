@@ -2,6 +2,9 @@
 The factual source of truth for everything the agent writes about Sofia Tofigh.
 
 Every claim in a generated resume or cover letter must trace back to this file.
+How that evidence is *positioned* for a given posting — which of the four resume
+versions, which projects lead, which metric each bullet carries — lives in
+resume_versions.py. This file says what is true; that one says what to lead with.
 
 METRIC TYPES
 ------------
@@ -16,16 +19,37 @@ METRIC TYPES
 PROVENANCE (the "source" field)
 -------------------------------
   verified_resume     Appears on Sofia's existing resume.
-  candidate_provided  Stated directly by Sofia.
+  candidate_provided  Stated directly by Sofia (including her positioning brief).
   supported_inference A reasonable reading of verified work that she approved.
   needs_validation    Unconfirmed. The generator MUST NOT use these.
 
 The first three are usable. `needs_validation` is not, until Sofia promotes it.
+Every needs_validation entry lives in a project's `possible_metric_to_validate`
+list (or the role-level list of the same name), which is stripped before any
+model sees the bank. Keeping them in one kind of place is what makes that
+stripping complete; tests/test_bank.py enforces it.
+
 The system may improve framing aggressively. It may never manufacture a number.
 
 Never invent employers, dates, degrees, titles, direct reports, technologies,
 certifications, revenue ownership, customers, promotions, funding events, or
 projects. If a job requires something absent here, it is a gap — say so.
+
+FIELD CONVENTIONS
+-----------------
+  id / label        id is how resume_versions.py points at a project; label is
+                    the two-or-three-word name a resume bullet opens with.
+  origination       who first identified the opportunity. Never claim to have
+                    originated work whose origination says otherwise.
+  owned / shared    what Sofia owned independently vs. with others. A shared
+                    item may not be written as a solo achievement.
+  decisions         product decisions and trade-offs, each with its rationale.
+                    These are the product-judgement evidence the brief asks the
+                    resume to foreground.
+  status            "launched" or "in_development". In-development work is
+                    written in the present tense and claims no outcomes.
+  caveat / note / metric_warning / ownership_note / restrictions
+                    rules about how something may be said. Obey them exactly.
 """
 
 import os
@@ -68,9 +92,27 @@ IDENTITY = {
         "experience' and never stretch tenure to match a job description."
     ),
     "career_narrative": (
-        "Technical consulting/engineering (Confluent) -> marketplace Product Manager "
-        "(Axial) -> enterprise AI Product Manager (JPMorgan Chase)."
+        "A product manager who built a technical foundation first and then "
+        "specialized in AI: Confluent (technical foundation and enterprise customer "
+        "understanding) -> Axial (autonomous, customer-facing marketplace product "
+        "management with commercial outcomes) -> JPMorgan Chase (applied AI and "
+        "agentic product development in a regulated enterprise)."
     ),
+    "core_identity": {
+        "source": "candidate_provided",
+        "claims": [
+            "Commercially minded, technically fluent product manager with ~4 years of direct product management experience",
+            "Identifies opportunities, defines product strategy, prioritizes competing investments, runs customer research, leads product development and measures customer and business outcomes",
+            "Earlier background in software engineering and enterprise technical consulting",
+            "Hands-on applied AI product experience: customer-facing generative AI, LLM evaluation, LLM + RAG workflows and multi-agent products",
+        ],
+        "positioning_rule": (
+            "Product management is the primary professional identity; technical "
+            "fluency is the competitive advantage. Never describe the career as a "
+            "series of technologies implemented, and never as a technical consultant "
+            "who moved into software implementation."
+        ),
+    },
     "resume_summary_claims": {
         "source": "verified_resume",
         "claims": [
@@ -82,7 +124,9 @@ IDENTITY = {
         "conflict": (
             "The resume says 'over three years'; Sofia has since said ~4 years direct "
             "PM experience. Use Sofia's ~4 years figure — the resume line is the older "
-            "of the two — but never write '6 years'."
+            "of the two — but never write '6 years'. The 'full-stack product "
+            "transformations' wording is retired: it is execution language the new "
+            "positioning deliberately moves away from."
         ),
     },
 }
@@ -137,40 +181,75 @@ EXPERIENCE_BANK = {
             "company": "JPMorgan Chase",
             "employment_source": "verified_resume",
             "title": "AI Product Manager, Senior Associate",
+            "title_source": "candidate_provided — confirmed by Sofia as the official title",
             "dates": "March 2026 - Present",
             "team": "Product Accelerator Garage",
+            "context": (
+                "A GenAI product incubator within JPMorgan Chase Wealth Management, "
+                "building AI products for financial advisors and internal stakeholders."
+            ),
             "location": "New York",
-            "domain": "Financial services / private wealth / enterprise AI",
+            "domain": "Financial services / wealth management / enterprise AI",
             "summary": (
-                "Builds AI products for financial advisors in a highly regulated "
-                "environment — the part of AI product work demos leave out: evaluation, "
-                "reliability, compliance, user trust, legal constraints, rollout "
-                "governance and model failure cases."
+                "Builds LLM-powered and agentic AI products for financial advisors in a "
+                "regulated enterprise: customer discovery, AI quality standards and "
+                "evaluation, LLM + RAG workflows and multi-agent product intelligence, "
+                "working with engineering, data science, design, GTM, Advisor "
+                "Experience, Legal, Risk and Compliance."
             ),
             "positioning": (
-                "Three genuinely distinct AI stories, not one AI project. Pick the one "
-                "that matches the role rather than blending them."
+                "Communicate AI product ownership and judgement, not stakeholder "
+                "coordination, governance or implementation. Four distinct stories at "
+                "different maturities — pick the ones the role rewards rather than "
+                "blending them. For general PM roles JPMorgan gets ~3 bullets and Axial "
+                "carries the resume; for AI PM roles JPMorgan leads with ~4."
             ),
             "projects": [
                 {
+                    "id": "jpm.meeting_summarization",
+                    "label": "Meeting summarization",
                     "name": "AI meeting summarization for financial advisors",
+                    "status": "pilot / phased rollout",
                     "story_id": "A",
+                    "origination": "The initiative was already established by the team. Never claim Sofia originated it.",
                     "primary_strengths": [
-                        "user discovery", "enterprise AI", "regulated deployment",
-                        "Legal/Risk/Compliance", "workflow automation",
+                        "customer discovery", "enterprise AI", "AI personalization",
+                        "pilot-led development", "GTM collaboration", "regulated AI products",
                     ],
                     "problem": (
-                        "Financial advisors spend meaningful time documenting meetings "
-                        "and turning conversations into compliant notes and summaries."
+                        "Financial advisors spend substantial time documenting meetings; "
+                        "AI-generated summaries can reduce that administrative burden and "
+                        "improve advisor productivity."
                     ),
-                    "actions": [
-                        "Led end-to-end product delivery of an AI meeting summarization product for financial advisors",
-                        "Conducted and translated advisor discovery interviews into product requirements",
-                        "Turned that research into 3 LLM-powered summarization templates",
-                        "Worked through client-consent design and redaction requirements",
-                        "Partnered with Legal, Risk and Compliance",
-                        "Defined the rollout approach and participated in quality and evaluation design",
+                    "discovery": [
+                        "Conducted advisor discovery interviews that revealed differences in advisor workflows and documentation needs",
+                        "Those differences drove differentiated prompts and summary formats rather than one template",
                     ],
+                    "actions": [
+                        "Led product development of an AI meeting summarization product for financial advisors",
+                        "Conducted and translated advisor discovery interviews into product requirements",
+                        "Turned that research into 3 differentiated LLM-powered summarization templates",
+                        "Defined requirements for advisor workflows, client consent, sensitive-information redaction and output quality",
+                        "Partnered with the GTM team to select pilot advisors who had expressed interest",
+                        "Collected pilot feedback through weekly advisor town halls",
+                        "Partnered with Legal, Risk and Compliance",
+                        "Defined a phased rollout approach and participated in quality and evaluation design",
+                    ],
+                    "owned": [
+                        "advisor research", "translating research into product requirements",
+                        "differentiated summarization templates",
+                    ],
+                    "shared": [
+                        "overall product delivery within a ~10-person team",
+                        "rollout planning with GTM",
+                    ],
+                    "ownership_note": (
+                        "Sofia owned meaningful parts of product development and advisor "
+                        "research inside a team of roughly ten. The exact split with "
+                        "engineering, design and leadership is not established: never "
+                        "claim she managed the team, and advisor education was not her "
+                        "team's responsibility."
+                    ),
                     "results": [
                         "Phased rollout targeting approximately 5,000 advisors",
                         "Expected user value of approximately 30 minutes of documentation time saved per meeting",
@@ -179,10 +258,11 @@ EXPERIENCE_BANK = {
                         {"claim": "3 LLM-powered summarization templates",
                          "type": "verified_metric", "source": "verified_resume"},
                         {"claim": "phased rollout targeting ~5,000 advisors",
-                         "type": "verified_metric", "source": "verified_resume"},
-                        {"claim": "~30 minutes of documentation time saved per meeting (expected, not yet measured)",
+                         "type": "verified_metric", "source": "verified_resume",
+                         "caveat": "A rollout target, not adoption. Always write 'targeting'."},
+                        {"claim": "~30 minutes of documentation time saved per meeting (estimated)",
                          "type": "approximate_supported_metric", "source": "verified_resume",
-                         "caveat": "This is an expected value. Do not present it as a measured outcome."},
+                         "caveat": "An estimate. Write 'estimated' or 'expected'; never present it as measured."},
                     ],
                     "metric_variants": [
                         {"claim": "conducted and translated advisor discovery interviews into product requirements",
@@ -204,114 +284,201 @@ EXPERIENCE_BANK = {
                     "possible_metric_to_validate": [
                         {"claim": "Exact number of advisor discovery interviews conducted (known to be well above 6)", "source": "needs_validation"},
                         {"claim": "Advisor adoption rate during the phased rollout", "source": "needs_validation"},
-                        {"claim": "Measured (rather than expected) time saved per meeting post-launch", "source": "needs_validation"},
-                        {"claim": "Number of engineers/designers on the team", "source": "needs_validation"},
+                        {"claim": "Measured (rather than estimated) time saved per meeting", "source": "needs_validation"},
+                        {"claim": "Current rollout status beyond the pilot", "source": "needs_validation"},
+                        {"claim": "Secured pilot approval through collaboration with Legal, Risk and Compliance", "source": "needs_validation"},
+                        {"claim": "Trade-off: standardized templates versus unlimited customization", "source": "needs_validation"},
+                        {"claim": "Trade-off: automation versus advisor control", "source": "needs_validation"},
+                        {"claim": "Trade-off: factual accuracy versus comprehensiveness", "source": "needs_validation"},
+                        {"claim": "Trade-off: rollout speed versus quality assurance", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "0->1 product ownership from discovery through delivery", "source": "supported_inference"},
+                        {"claim": "Customer research translated into differentiated AI product workflows", "source": "supported_inference"},
                         {"claim": "AI product management in a regulated environment", "source": "supported_inference"},
-                        {"claim": "Cross-functional leadership across Legal, Risk, Compliance and Engineering", "source": "supported_inference"},
-                        {"claim": "Enterprise rollout at scale", "source": "supported_inference"},
+                        {"claim": "Pilot-led development with continuous customer feedback", "source": "supported_inference"},
                     ],
                     "skills": [
-                        "AI product management", "LLMs", "user research", "regulated AI",
-                        "compliance", "product discovery", "prompt/product design",
-                        "enterprise rollout", "stakeholder management", "human workflow automation",
+                        "AI product management", "LLMs", "customer discovery", "user research",
+                        "regulated AI", "product requirements", "pilot programs",
+                        "go-to-market", "enterprise rollout", "workflow automation",
                     ],
                     "technologies": ["LLMs"],
-                    "keywords": ["meeting summarization", "financial advisors", "compliance",
-                                 "consent", "redaction", "enterprise AI", "rollout"],
+                    "keywords": ["meeting summarization", "financial advisors", "consent",
+                                 "redaction", "enterprise AI", "pilot", "phased rollout"],
                 },
                 {
+                    "id": "jpm.eval_framework",
+                    "label": "Eval framework",
                     "name": "LLM evaluation framework",
+                    "status": "in use for the summarization pilot",
                     "story_id": "B",
                     "primary_strengths": [
-                        "eval design", "defining correctness", "LLM-as-judge",
-                        "rubric design", "prompt iteration", "quality thresholds",
+                        "AI product quality strategy", "defining acceptable AI behavior",
+                        "LLM-as-judge", "rubric design", "prompt iteration", "release readiness",
                     ],
                     "problem": (
-                        "A meeting-summary product cannot be judged on whether output "
-                        "sounds good. It has to meet factual, compliance, quality and "
-                        "tone requirements."
+                        "Generative output needs explicit, repeatable standards for quality, "
+                        "accuracy and safety before it can be relied on; deterministic "
+                        "software testing cannot judge it."
                     ),
                     "actions": [
-                        "Designed and executed an LLM evaluation framework for AI-generated meeting summaries",
-                        "Built an evaluation set of 36 scenarios scored against 12 criteria including factual accuracy, compliance and tone",
-                        "Used LLM-as-judge with explicit quality criteria and hard-fail thresholds",
-                        "Derived quality standards from advisor expectations rather than assuming them",
-                        "Ran iterative prompt refinement against the evaluation set",
+                        "Designed and executed an LLM evaluation framework for AI-generated advisor meeting summaries",
+                        "Translated advisor expectations and relevant compliance requirements into measurable evaluation criteria",
+                        "Built an evaluation set of 36 representative scenarios scored against 12 criteria including factual accuracy, compliance and tone",
+                        "Used LLM-as-judge scoring with explicit criteria and hard-fail thresholds for critical errors",
+                        "Ran iterative prompt refinement against the evaluation set to guide pilot readiness",
                     ],
-                    "results": ["Approximately 80% first-run pass rate"],
+                    "results": ["Approximately 80% first-run pass rate against the defined criteria"],
                     "metrics": [
                         {"claim": "36 evaluation scenarios", "type": "verified_metric", "source": "verified_resume"},
                         {"claim": "12 evaluation criteria including factual accuracy, compliance and tone",
                          "type": "verified_metric", "source": "verified_resume"},
                         {"claim": "~80% first-run pass rate", "type": "verified_metric",
-                         "source": "verified_resume"},
+                         "source": "verified_resume",
+                         "caveat": "A pass rate against the defined criteria — not model accuracy, "
+                                   "customer satisfaction or a final quality rate."},
                     ],
                     "metric_variants": [],
                     "possible_metric_to_validate": [
                         {"claim": "Pass-rate improvement from the first rubric version to current", "source": "needs_validation"},
                         {"claim": "Reduction in advisor-reported summary corrections", "source": "needs_validation"},
+                        {"claim": "Calibration of the LLM judge against human reviewers", "source": "needs_validation"},
+                        {"claim": "Quantified reduction in QA effort", "source": "needs_validation"},
+                        {"claim": "Adoption of the framework by other teams", "source": "needs_validation"},
+                        {"claim": "Authority to independently block releases", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "The hard part was not improving a prompt — it was defining what 'correct' meant and turning subjective advisor expectations into repeatable evaluation criteria",
+                        {"claim": "Defined what acceptable AI behavior means for the product, turning subjective advisor expectations into repeatable criteria",
                          "source": "supported_inference"},
-                        {"claim": "Ownership of AI quality and reliability", "source": "supported_inference"},
+                        {"claim": "AI quality standards that inform user trust, product readiness and launch decisions — product work, not QA execution",
+                         "source": "supported_inference"},
                     ],
-                    "skills": ["evals", "LLM-as-judge", "AI quality", "model evaluation",
-                               "prompt iteration", "rubric design", "failure analysis",
-                               "regulated AI", "product metrics"],
+                    "skills": ["AI evaluation", "LLM-as-judge", "AI quality metrics", "rubric design",
+                               "prompt iteration", "release readiness", "failure analysis",
+                               "regulated AI"],
                     "technologies": ["LLMs", "LLM-as-judge"],
-                    "keywords": ["evaluation", "eval harness", "rubric", "hard-fail thresholds",
-                                 "factual accuracy", "model quality"],
+                    "keywords": ["evaluation", "evals", "rubric", "hard-fail thresholds",
+                                 "factual accuracy", "AI quality", "pilot readiness"],
                 },
                 {
+                    "id": "jpm.feedback_classification",
+                    "label": "Feedback classification",
                     "name": "AI feedback classification (LLM + RAG)",
+                    "status": "launched",
                     "story_id": "C",
+                    "origination": "Sofia identified the limitations of the existing classification workflow.",
                     "primary_strengths": [
-                        "LLM + RAG", "replacing poor legacy ML", "operational automation",
-                        "human-in-the-loop thinking", "measurable efficiency",
+                        "problem reframing", "root cause analysis", "taxonomy design",
+                        "LLM + RAG", "replacing legacy ML", "measurable efficiency",
                     ],
                     "problem": (
-                        "An existing machine-learning classification system ran at roughly "
-                        "30-60% error rates and required significant manual triage of "
-                        "approximately 400-500 advisor feedback submissions per month."
+                        "An existing machine-learning classifier for advisor feedback ran at "
+                        "roughly 30-60% error rates, forcing substantial manual review and "
+                        "correction of 400-500 monthly submissions."
                     ),
-                    "actions": [
-                        "Reframed the problem rather than treating it as 'improve the model'",
-                        "Established which categories actually mattered and what correct classification meant",
-                        "Analyzed where the existing system failed and how humans reviewed errors",
-                        "Replaced the approach with an LLM + RAG pipeline",
-                        "Connected model performance to operational time saved",
+                    "discovery": [
+                        "Studied how internal stakeholders reviewed, corrected and consumed classified advisor feedback",
                     ],
-                    "results": ["Manual triage fell from approximately 50 hours/month to approximately 10 hours/month"],
+                    "root_causes": [
+                        "Poorly defined and overlapping taxonomy categories made accurate classification difficult — a product definition problem as much as a model problem",
+                    ],
+                    "actions": [
+                        "Diagnosed the failing classifier as a taxonomy and product definition problem, not only a model-performance problem",
+                        "Redesigned the taxonomy and replaced incremental model tuning with an LLM + RAG approach",
+                        "Defined taxonomy requirements, classification logic, contextual retrieval requirements and output quality expectations",
+                        "Set success metrics: classification accuracy, manual review and triage time, and operational scalability",
+                    ],
+                    "results": [
+                        "Manual triage fell from approximately 50 hours/month to approximately 10 hours/month across 400-500 monthly submissions",
+                        "A foundation for identifying recurring advisor pain points to inform product decisions",
+                    ],
                     "metrics": [
                         {"claim": "legacy ML classification tool had 30-60% error rates", "type": "verified_metric",
                          "source": "verified_resume"},
-                        {"claim": "400-500 monthly advisor feedback submissions categorized",
+                        {"claim": "400-500 monthly advisor feedback submissions",
                          "type": "verified_metric", "source": "verified_resume"},
                         {"claim": "manual triage reduced from ~50 hours/month to ~10 hours/month",
                          "type": "verified_metric", "source": "verified_resume"},
-                        {"claim": "80% reduction in manual triage", "type": "verified_metric",
+                        {"claim": "80% reduction in manual triage time", "type": "verified_metric",
                          "source": "verified_resume",
-                         "caveat": "Same measurement as the 50->10 hours figure. Use one or the other, not both."},
+                         "caveat": "Same measurement as the 50->10 hours figure; use one or the other. "
+                                   "It measures triage TIME, never classification errors or accuracy."},
                     ],
                     "metric_variants": [],
                     "possible_metric_to_validate": [
-                        {"claim": "Post-migration classification accuracy of the LLM + RAG pipeline", "source": "needs_validation"},
+                        {"claim": "Post-migration classification accuracy or error rate of the LLM + RAG pipeline", "source": "needs_validation"},
                         {"claim": "Dollar value of the operational hours recovered", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "Recognized the problem was taxonomy and definition, not model quality", "source": "supported_inference"},
+                        {"claim": "Reframed the problem: the taxonomy, not only the model, was failing", "source": "supported_inference"},
+                        {"claim": "Moved from operational automation toward product intelligence", "source": "supported_inference"},
                         {"claim": "Human-in-the-loop system design", "source": "supported_inference"},
-                        {"claim": "Translating technical work into operational business impact", "source": "supported_inference"},
                     ],
-                    "skills": ["LLMs", "RAG", "classification", "workflow automation", "AI evaluation",
-                               "operations", "human-in-the-loop", "ambiguity", "taxonomy design",
-                               "measurable productivity"],
+                    "skills": ["LLMs", "RAG", "classification", "taxonomy design", "root cause analysis",
+                               "workflow automation", "AI evaluation", "human-in-the-loop",
+                               "product metrics"],
                     "technologies": ["LLMs", "RAG"],
-                    "keywords": ["classification", "triage", "legacy ML replacement", "RAG", "operational leverage"],
+                    "keywords": ["classification", "triage", "legacy ML replacement", "RAG",
+                                 "taxonomy", "operational efficiency"],
+                },
+                {
+                    "id": "jpm.advisor_intelligence",
+                    "label": "Advisor intelligence",
+                    "name": "Multi-agent advisor experience intelligence",
+                    "status": "in_development",
+                    "story_id": "D",
+                    "primary_strengths": [
+                        "agentic AI product management", "multi-agent workflows",
+                        "Jobs-to-be-Done", "root cause analysis", "product intelligence",
+                        "evaluation planning",
+                    ],
+                    "problem": (
+                        "Advisor feedback is spread across sources, which makes it hard to "
+                        "find recurring pain points, separate symptoms from root causes and "
+                        "decide which product opportunities deserve investment."
+                    ),
+                    "context": [
+                        "Product vision: turn fragmented advisor feedback into actionable product opportunities and root causes that inform Wealth Management roadmap and investment decisions",
+                        "Initial sources are annual and weekly advisor surveys; advisor call summaries are a planned later source",
+                    ],
+                    "actions": [
+                        "Developing a multi-agent AI product with coordinator, producer and critic agents",
+                        "Developing a Jobs-to-be-Done taxonomy and root-cause classification framework for unstructured feedback",
+                        "Working on product requirements, taxonomy design, agent workflow definition, evaluation strategy and prioritization",
+                        "Partnering with the Advisor Experience team so outputs are actionable for product teams and investment decisions",
+                        "Planning a golden dataset, after the taxonomy, to assess classification accuracy, root-cause quality and output consistency",
+                    ],
+                    "results": [],
+                    "metrics": [],
+                    "metric_variants": [],
+                    "ownership_note": (
+                        "Individual versus shared ownership is not yet established. Use "
+                        "'developing', 'working on', 'contributing to' — never 'built', "
+                        "'launched' or 'led' alone."
+                    ),
+                    "status_rule": (
+                        "In development. Present tense only. Claim no adoption, time "
+                        "savings, roadmap influence or other outcome. The golden dataset is "
+                        "planned, not built."
+                    ),
+                    "possible_metric_to_validate": [
+                        {"claim": "Multi-critic voting mechanism to improve output reliability (proposed, not built)", "source": "needs_validation"},
+                        {"claim": "Analytical scope of ~600-1,000 comments", "source": "needs_validation"},
+                        {"claim": "~30-40 root causes identified", "source": "needs_validation"},
+                        {"claim": "Whether Sofia owns the product individually or as part of a team", "source": "needs_validation"},
+                        {"claim": "Any adoption, time saved or roadmap decision attributable to it", "source": "needs_validation"},
+                    ],
+                    "framing": [
+                        {"claim": "Agentic AI applied to product intelligence and roadmap prioritization", "source": "supported_inference"},
+                        {"claim": "Problem decomposition into producer-critic agent workflows with evaluation planned from the start", "source": "supported_inference"},
+                    ],
+                    "skills": ["agentic AI", "multi-agent systems", "Jobs-to-be-Done",
+                               "taxonomy design", "root cause analysis", "AI evaluation",
+                               "product intelligence", "roadmap prioritization"],
+                    "technologies": ["LLMs", "multi-agent workflows"],
+                    "keywords": ["multi-agent", "agents", "coordinator agent", "critic agent",
+                                 "producer agent", "Jobs-to-be-Done", "voice of customer",
+                                 "product intelligence"],
                 },
             ],
         },
@@ -331,223 +498,523 @@ EXPERIENCE_BANK = {
             "title_note": (
                 "May be compressed to a single 'Product Manager, October 2022 - November 2025' "
                 "entry when space requires. The promotion is real and must never be "
-                "misstated if shown."
+                "misstated if shown; 'Promoted from Associate Product Manager to Product "
+                "Manager' is a usable claim in a scope line or bullet."
             ),
             "location": "New York",
             "domain": "B2B M&A marketplace / fintech / capital markets",
-            "summary": (
-                "Owned marketplace and workflow surfaces across a three-sided market of "
-                "buyers, sellers and advisors/intermediaries. This is the role that "
-                "demonstrates shipping speed and breadth."
+            "context": (
+                "A B2B marketplace connecting business buyers, sellers, brokers and "
+                "financial intermediaries in the lower-middle-market acquisition "
+                "ecosystem. Product work meant balancing the incentives of different "
+                "marketplace participants, moving transactions forward, growing deal "
+                "supply and improving the customer experience."
             ),
+            "summary": (
+                "Autonomous, customer-facing product management: independently identified "
+                "opportunities, pitched investments to the CEO and Head of Product, and "
+                "owned scope, requirements, design, prioritization, launch and iteration "
+                "across supply, conversion, engagement, trust and customer experience."
+            ),
+            "positioning": (
+                "The strongest evidence of traditional product management, commercial "
+                "impact and autonomy. Give Axial more space than JPMorgan on general PM "
+                "resumes. Describe each initiative by the customer or business problem it "
+                "served, not the technology it used."
+            ),
+            "scope": {
+                "source": "candidate_provided",
+                "claims": [
+                    "Promoted from Associate Product Manager to Product Manager",
+                    "Managed three to four concurrent product initiatives",
+                    "Worked across multiple parts of the marketplace before specializing in the sell-side (seller) experience in the final year",
+                    "Independently identified new product opportunities and judged whether they were worth pursuing",
+                    "Evaluated opportunities on customer demand, expected commercial impact, engineering effort, revenue potential and company objectives",
+                    "Pitched product investments to the CEO and Head of Product",
+                    "Participated in roadmap planning and prioritization, weekly executive product discussions and design reviews",
+                    "Once an initiative was approved, had considerable autonomy over scope, requirements, business rules, user flows, MVP definition and development priorities, including discretion to deprioritize or change features",
+                    "Collaborated with engineering, design, data science, Customer Success, sales and executive leadership, with engineering teams of up to seven engineers and two designers",
+                ],
+                "ownership_note": (
+                    "Leadership kept approval authority over strategically important "
+                    "features. Never claim company-wide product strategy, sole ownership of "
+                    "the roadmap, P&L, revenue targets, company-level OKRs or people "
+                    "management. Ownership varied by initiative; do not claim sole "
+                    "ownership of every activity on every project."
+                ),
+            },
+            "commercial_logic": {
+                "source": "candidate_provided",
+                "claims": [
+                    "Connected product improvements to the transaction funnel and to signed letters of intent (LOIs)",
+                    "More deal supply creates more opportunities for transactions",
+                    "Better deal discovery and engagement encourage buyers to pursue more businesses",
+                    "Better document exchange moves participants through the transaction funnel",
+                    "Timely NDA signature and CIM receipt correlate with better customer experiences and signed LOIs",
+                    "Marketplace trust helps participants evaluate transaction counterparties",
+                ],
+            },
             # Higher-level themes so Axial reads as a coherent story, not a feature list.
             "narrative_themes": [
                 "multi-sided B2B marketplace",
-                "end-to-end PM ownership",
-                "marketplace liquidity and supply",
-                "transaction funnel optimization",
-                "workflow automation",
-                "customer-facing shipping velocity",
-                "API / platform work",
-                "data-driven iteration",
-                "early generative-AI product work",
+                "autonomous product ownership",
+                "marketplace supply growth",
+                "transaction funnel conversion",
+                "customer discovery",
+                "controlled experimentation",
+                "staged product investment",
+                "marketplace trust",
+                "customer-facing generative AI",
+            ],
+            "possible_metric_to_validate": [
+                {"claim": "Size and composition of the product organization (~4 people)", "source": "needs_validation"},
             ],
             "projects": [
                 {
-                    "name": "Partner / supply API integrations (Transworld, Sunbelt)",
-                    "problem": "Important deal supply arrived through partner workflows that relied on manual and legacy ingestion.",
+                    "id": "axial.partner_integrations",
+                    "label": "Partner integrations",
+                    "name": "Partner CRM / API integrations (Transworld, Sunbelt) — marketplace supply growth",
+                    "status": "launched",
+                    "origination": "Sofia identified declining supply and partner CRM friction as the business problem.",
+                    "problem": (
+                        "Axial was losing deal supply, and its largest brokerage partners "
+                        "complained about friction in CRM and deal-submission workflows. "
+                        "Advisors already worked in their own CRMs and did not want another "
+                        "platform to publish deals; some advisors inside partner brokerages "
+                        "would not use Axial at all. An adoption problem, a partner-retention "
+                        "risk and a constraint on supply growth."
+                    ),
+                    "discovery": [
+                        "Received direct feedback from brokerage partners about CRM-related friction",
+                        "Recognized that requiring customers to change existing workflows would limit adoption",
+                        "Prioritized Transworld and Sunbelt for their deal volume and potential contribution to closings",
+                    ],
+                    "business_case": [
+                        "Transworld and Sunbelt, Axial's two largest brokerage partners, represented 60% of deal supply",
+                        "More supply correlated with signed LOIs and downstream transaction opportunities",
+                        "Goals: grow new deal supply, retain strategic partners, expand advisor participation inside partner firms, reduce publishing friction, automate ingestion of existing supply",
+                    ],
+                    "alternatives": [
+                        "CSV uploads, rejected: they kept manual effort and needed new user-facing workflow development",
+                        "API integrations, chosen: less partner time, minimal behavior change for advisors, advisors stay in their CRMs, no major redesign of the Axial experience, automated ingestion",
+                    ],
+                    "decisions": [
+                        {"claim": "Chose API integrations over CSV uploads to bring the product into customers' existing workflows",
+                         "rationale": "minimize behavioral change and partner effort, which is what drives adoption",
+                         "source": "candidate_provided"},
+                        {"claim": "Defined data validation requirements, required fields, listing update logic and business rules for duplicate, incomplete and outdated listings",
+                         "rationale": "data integrity was the main risk of automated ingestion",
+                         "source": "candidate_provided"},
+                    ],
                     "actions": [
-                        "Shipped API integrations with Axial's two largest broker partners, Transworld and Sunbelt",
-                        "Automated ingestion that had previously been manual",
-                        "Coordinated across partners and internal GTM",
+                        "Identified CRM friction as a barrier to marketplace supply growth",
+                        "Led integrations with Axial's two largest brokerage partners, Transworld and Sunbelt, using APIs and webhooks",
+                        "Defined product requirements, integration specifications, data requirements and business rules",
+                        "Led conversations with external brokerage partners, gathered requirements directly from them and managed scope and competing priorities",
+                        "Worked with two engineers",
+                        "Took part in advisor onboarding and demos, collected feedback and monitored adoption after launch",
+                    ],
+                    "owned": [
+                        "product requirements", "integration specifications", "data requirements",
+                        "business rules", "partner requirements gathering", "scope decisions",
                     ],
                     "results": [
-                        "Automated ingestion for more than 60% of platform deal flow",
-                        "Eliminated approximately 10+ hours/week of manual effort",
+                        "Increased new deal supply from the two partners by 39%",
+                        "Automated ingestion of existing partner supply",
+                        "Expanded participation among advisors who previously would not use Axial and helped retain the relationships",
+                        "Eliminated 10+ hours/week of manual work",
                     ],
                     "metrics": [
-                        {"claim": "API integrations became responsible for 60% of platform deal flow",
-                         "type": "verified_metric", "source": "verified_resume",
-                         "note": "The resume states 60%. Do not restate it as '60%+'."},
-                        {"claim": "10+ hours/week of manual effort eliminated",
+                        {"claim": "39% increase in new deal supply from Transworld and Sunbelt",
+                         "type": "verified_metric", "source": "candidate_provided",
+                         "caveat": "Applies to these two partners only — never to total marketplace supply. "
+                                   "The measurement period is not confirmed; do not state one."},
+                        {"claim": "the two partners represented 60% of Axial's deal supply",
+                         "type": "verified_metric", "source": "candidate_provided",
+                         "caveat": "A SHARE of supply, never a 60% increase, and not a claim that the "
+                                   "integrations carry 60% of deal flow. Write '60%', not '60%+'."},
+                        {"claim": "10+ hours/week of manual work eliminated",
                          "type": "verified_metric", "source": "verified_resume"},
-                        {"claim": "partner/supply integrations represented roughly one-third of closures in prior analysis",
-                         "type": "approximate_supported_metric", "source": "candidate_provided"},
+                        {"claim": "partner-sourced supply accounted for roughly one-third of closures in prior analysis",
+                         "type": "approximate_supported_metric", "source": "candidate_provided",
+                         "caveat": "Cohort and period are unconfirmed. Interview context only; keep off the resume."},
                     ],
                     "metric_variants": [],
                     "possible_metric_to_validate": [
-                        {"claim": "Deal volume increase attributable to the integrations", "source": "needs_validation"},
-                        {"claim": "Time-to-list improvement for partner-sourced deals", "source": "needs_validation"},
+                        {"claim": "Measurement period for the 39% increase", "source": "needs_validation"},
+                        {"claim": "Ingestion SLA reduced from 48 hours to 24 hours", "source": "needs_validation"},
+                        {"claim": "Quantified partner-retention improvement", "source": "needs_validation"},
+                        {"claim": "Revenue growth attributable to the integrations", "source": "needs_validation"},
+                        {"claim": "Reusable integration infrastructure for additional partners (identified as a next step, not built)", "source": "needs_validation"},
+                        {"claim": "Specific synchronization design or API protocols", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "Marketplace supply and liquidity ownership", "source": "supported_inference"},
-                        {"claim": "Technical / API product management", "source": "supported_inference"},
+                        {"claim": "Marketplace supply growth and partner retention, not an integration project", "source": "supported_inference"},
+                        {"claim": "Customer-centric B2B product strategy: meet customers in their existing workflows", "source": "supported_inference"},
+                        {"claim": "Technical / API product management grounded in a commercial goal", "source": "supported_inference"},
                     ],
-                    "skills": ["APIs", "integrations", "marketplace liquidity", "supply", "B2B SaaS",
-                               "partner products", "technical PM", "workflow automation", "GTM coordination"],
-                    "technologies": ["REST APIs"],
-                    "keywords": ["API integration", "partner supply", "deal flow", "ingestion"],
+                    "skills": ["API integrations", "partner products", "marketplace supply growth",
+                               "B2B SaaS", "product-led adoption", "data integrity",
+                               "technical product management", "go-to-market"],
+                    "technologies": ["APIs", "webhooks", "CRM integrations"],
+                    "keywords": ["API integration", "CRM", "partner supply", "deal supply",
+                                 "ingestion", "data validation", "partner retention"],
                 },
                 {
-                    "name": "Mobile product redesign",
-                    "problem": "Axial's buyer experience was poorly optimized for mobile usage.",
-                    "actions": [
-                        "Led a responsive redesign of deal discovery, navigation and mobile workflows",
-                        "Worked across approximately 2 designers and 7 engineers",
+                    "id": "axial.smartshare",
+                    "label": "SmartShare",
+                    "name": "SmartShare and NDA / CIM document workflows — marketplace conversion",
+                    "status": "launched",
+                    "origination": "SmartShare was Sofia's idea. She conceived it and pitched it to the CEO and Head of Product.",
+                    "context": [
+                        "Funnel: deal discovery -> pursuit -> NDA sent -> NDA signed -> CIM sent -> CIM reviewed -> transaction discussions -> signed LOI",
+                        "An NDA is a non-disclosure agreement; a CIM (Confidential Information Memorandum) holds the detailed information buyers need to evaluate a business",
                     ],
-                    "results": ["Substantial increase in mobile engagement at launch, with sustained lift afterwards"],
-                    "metrics": [
-                        {"claim": "led the initiative across 2 designers and 7 engineers",
-                         "type": "verified_metric", "source": "candidate_provided"},
-                    ],
-                    # THREE SEPARATE MEASUREMENTS. Choose one. Never combine.
-                    "metric_variants": [
-                        {"claim": "lifted mobile engagement 127% at launch",
-                         "type": "verified_metric", "source": "verified_resume",
-                         "basis": "launch measurement",
-                         "use_when": "the role rewards launch impact and visible step-changes"},
-                        {"claim": "~15% sustained mobile usage lift",
-                         "type": "approximate_supported_metric", "source": "candidate_provided",
-                         "basis": "longer-term measurement",
-                         "use_when": "the role rewards durable outcomes over launch spikes"},
-                        {"claim": "~18% mobile buyer retention improvement",
-                         "type": "approximate_supported_metric", "source": "verified_resume",
-                         "basis": "retention measurement, as stated on the current resume",
-                         "use_when": "the role is retention-oriented"},
-                    ],
-                    "metric_warning": (
-                        "These are three separate measurements of the same project. Use exactly "
-                        "ONE per bullet. Never combine them, never sum them, never present two "
-                        "as if they measure the same thing."
+                    "problem": (
+                        "Buyers pursued businesses, but document exchange created friction in "
+                        "the later stages of the funnel: customer complaints and low NDA "
+                        "signature and CIM viewing rates. Timely document sharing correlated "
+                        "with better customer experiences and signed LOIs — a marketplace "
+                        "conversion bottleneck, not just inefficient document handling."
                     ),
-                    "possible_metric_to_validate": [
-                        {"claim": "Which of the three definitions Sofia most wants to defend in interviews", "source": "needs_validation"},
+                    "discovery": [
+                        "Reviewed customer complaints and support tickets",
+                        "Interviewed buyers and sellers directly",
+                        "Partnered with a data scientist on SQL and Hex funnel reporting",
                     ],
-                    "framing": [
-                        {"claim": "End-to-end PM ownership of a redesign", "source": "supported_inference"},
-                        {"claim": "Cross-functional leadership across design and engineering", "source": "supported_inference"},
+                    "root_causes": [
+                        "Sellers forgot to share documents",
+                        "Document distribution took manual effort, and sellers were too busy to complete the steps",
+                        "Confidentiality concerns and a desire to vet buyers individually",
+                        "Cumbersome existing workflows",
                     ],
-                    "skills": ["mobile", "product redesign", "UX", "discovery", "analytics",
-                               "cross-functional leadership", "marketplace", "engagement", "retention"],
-                    "technologies": [],
-                    "keywords": ["mobile", "responsive", "deal discovery", "navigation"],
-                },
-                {
-                    "name": "NDA / CIM confidential document workflows",
-                    "problem": "M&A marketplace participants need to share sensitive information only after the appropriate confidentiality steps.",
+                    "decisions": [
+                        {"claim": "Made SmartShare default-on with seller opt-out",
+                         "rationale": "balanced buyer demand for timely information with seller confidentiality and control; default automation drives adoption and removes unnecessary manual steps",
+                         "source": "candidate_provided"},
+                        {"claim": "Excluded buyer-level permissions from the MVP",
+                         "rationale": "the engineering complexity was not justified at that stage",
+                         "source": "candidate_provided"},
+                    ],
                     "actions": [
-                        "Built NDA workflow and CIM/document sharing",
-                        "Shipped multi-document upload and rule-based distribution",
-                        "Automated the confidentiality workflow",
-                        "Worked on watermarking and controlled document handling in related iterations",
+                        "Identified a marketplace conversion bottleneck through complaint and support-ticket review, buyer and seller interviews and funnel analysis",
+                        "Conceived SmartShare: CIMs shared automatically once an NDA is signed",
+                        "Pitched the initiative to the CEO and Head of Product",
+                        "Defined the MVP, initial wireframes and user flows, requirements, business rules and feature priorities",
+                        "Shipped automated distribution, multi-document uploads and rule-based document sharing",
+                        "Owned the release and adoption strategy: Customer Success outreach to existing sellers, in-product prompts and a new default setting",
+                        "Led subsequent iterations",
                     ],
-                    "results": ["7-day CIM sharing improved from approximately 16% to 37%"],
+                    "owned": [
+                        "customer research", "complaint and support-ticket analysis", "root cause identification",
+                        "executive pitch", "MVP definition", "wireframes and user flows",
+                        "requirements and business rules", "prioritization", "engineering trade-offs",
+                        "release strategy", "adoption strategy", "iterations",
+                    ],
+                    "shared": [
+                        "funnel analysis", "success metrics and targets",
+                        "post-launch measurement", "executive reporting of outcomes",
+                    ],
+                    "results": [
+                        "Contributed to pursuit-to-CIM conversion rising from 35% to 58%",
+                        "Seven-day CIM receipt rose from approximately 16% to 37% over the same broader conversion effort",
+                    ],
                     "metrics": [
-                        {"claim": "7-day CIM sharing improved from ~16% to ~37%",
+                        {"claim": "marketplace pursuit-to-CIM conversion increased from 35% to 58%",
+                         "type": "verified_metric", "source": "candidate_provided",
+                         "caveat": "Other initiatives also contributed. Write 'contributing to', 'helped lift' "
+                                   "or 'as part of a broader conversion initiative' — never sole attribution."},
+                        {"claim": "CIM receipt within seven days increased from ~16% to 37%",
                          "type": "approximate_supported_metric", "source": "candidate_provided",
-                         "note": "The strongest version for transaction workflow, funnel or conversion roles."},
+                         "caveat": "Same attribution rule as 35%->58%. 'More than doubled' is an accurate paraphrase."},
                     ],
                     "metric_variants": [
                         {"claim": "improved document access rate by 16%, reducing turnaround time",
                          "type": "verified_metric", "source": "verified_resume",
-                         "basis": "the resume's own measurement of the redesigned document workflow",
-                         "use_when": "the default choice — it is the resume-backed figure"},
+                         "basis": "the old resume's measurement of the redesigned document workflow",
+                         "use_when": "only when neither conversion figure fits; never alongside the 16%->37% figure"},
+                        {"claim": "CIM activity up ~64% year over year",
+                         "type": "approximate_supported_metric", "source": "candidate_provided",
+                         "basis": "historical YoY reporting",
+                         "use_when": "activity-volume framing; always keep 'year over year'"},
+                        {"claim": "NDA activity up ~43% year over year",
+                         "type": "approximate_supported_metric", "source": "candidate_provided",
+                         "basis": "historical YoY reporting",
+                         "use_when": "activity-volume framing; always keep 'year over year'"},
+                        {"claim": "NDA sends following a pursuit rose from 79% to 89% year over year",
+                         "type": "approximate_supported_metric", "source": "candidate_provided",
+                         "basis": "historical YoY reporting",
+                         "use_when": "seller-behavior framing"},
+                        {"claim": "69% of new members adopted automated distribution against an 80% target; 43% of tenured members",
+                         "type": "verified_metric", "source": "candidate_provided",
+                         "basis": "adoption reporting",
+                         "use_when": "interviews about adoption strategy — it missed target, so not a resume metric"},
                     ],
                     "metric_warning": (
-                        "The 16%->37% figure and the '~16% document access rate' figure may describe "
-                        "different measurements. Never combine them and never present both."
+                        "Lead with pursuit-to-CIM (35%->58%) or seven-day CIM receipt "
+                        "(16%->37%). Never confuse the old '16% document access' improvement "
+                        "with the 16% baseline of seven-day CIM receipt, and never present both."
                     ),
                     "possible_metric_to_validate": [
-                        {"claim": "Whether the '~16% document access rate' is distinct from the 16%->37% figure or a restatement", "source": "needs_validation"},
-                        {"claim": "Downstream deal-progression impact of faster CIM sharing", "source": "needs_validation"},
+                        {"claim": "How much of the 35%->58% and 16%->37% movement SmartShare alone caused", "source": "needs_validation"},
+                        {"claim": "Ownership and delivery of watermarking, reminders, workflow statuses, document tracking, consolidated document access and NDA standardization (historical requirements)", "source": "needs_validation"},
+                        {"claim": "Downstream signed-LOI impact of faster CIM sharing", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "Transaction workflow and funnel conversion ownership", "source": "supported_inference"},
-                        {"claim": "Trust and permissioning design in a regulated-adjacent context", "source": "supported_inference"},
+                        {"claim": "Product origination: conceived, pitched and launched the feature", "source": "supported_inference"},
+                        {"claim": "Conversion optimization grounded in marketplace incentives", "source": "supported_inference"},
+                        {"claim": "Behavioral product design: defaults over instructions", "source": "supported_inference"},
                     ],
-                    "skills": ["workflow design", "fintech", "M&A", "documents", "permissioning",
-                               "funnel conversion", "automation", "trust"],
-                    "technologies": ["e-signature workflows"],
-                    "keywords": ["NDA", "CIM", "confidentiality", "document sharing", "watermarking"],
+                    "skills": ["conversion optimization", "funnel analysis", "customer discovery",
+                               "MVP definition", "behavioral product design", "go-to-market",
+                               "product adoption", "SQL", "workflow automation"],
+                    "technologies": ["SQL", "Hex"],
+                    "keywords": ["NDA", "CIM", "conversion", "funnel", "document sharing",
+                                 "default settings", "adoption", "SmartShare"],
                 },
                 {
-                    "name": "Notification infrastructure migration",
-                    "problem": "Email notification infrastructure was unreliable and hard to maintain.",
-                    "actions": [
-                        "Migrated approximately 15 email notification types to Courier",
-                        "Resolved email threading issues",
-                        "Documented the notification architecture",
+                    "id": "axial.ai_headlines",
+                    "label": "AI deal headlines",
+                    "name": "AI-generated deal headlines — customer-facing AI and experimentation",
+                    "status": "launched",
+                    "origination": "Sofia identified headlines as a critical buyer decision point.",
+                    "problem": (
+                        "Deal headlines are the first thing buyers see and strongly shape "
+                        "whether they engage with or pursue a business. Inconsistent headline "
+                        "quality was a buyer-engagement opportunity."
+                    ),
+                    "discovery": [
+                        "Identified the importance of headlines through direct customer feedback and behavioral analysis",
                     ],
-                    "results": ["Improved reliability and maintainability; fewer support tickets"],
-                    "metrics": [
-                        {"claim": "15 email notification types migrated to Courier",
-                         "type": "verified_metric", "source": "verified_resume"},
-                        {"claim": "email-related support tickets reduced 44%",
-                         "type": "verified_metric", "source": "verified_resume"},
+                    "business_case": [
+                        "Better first engagement with listings encourages more pursuits, and pursuits correlate with signed LOIs",
+                        "Generative AI offered a scalable, consistent way to improve headlines — the goal was a better buyer experience, not an AI feature",
                     ],
-                    "metric_variants": [],
-                    "possible_metric_to_validate": [
-                        {"claim": "Deliverability or open-rate change after the migration", "source": "needs_validation"},
-                    ],
-                    "framing": [
-                        {"claim": "Platform / infrastructure product ownership", "source": "supported_inference"},
-                    ],
-                    "skills": ["infrastructure product", "notifications", "platform", "migration",
-                               "customer support reduction", "lifecycle engagement"],
-                    "technologies": ["Courier"],
-                    "keywords": ["notifications", "email", "migration", "infrastructure"],
-                },
-                {
-                    "name": "AI-generated deal headlines",
-                    "problem": "Marketplace listings were inconsistent and often unclear to buyers.",
-                    "actions": [
-                        "Launched AI-written/AI-assisted deal headlines in a customer-facing marketplace",
-                        "Built QA and rubric-based audits covering factuality and salience",
-                        "Designed guardrails with fallback to original content when model quality was uncertain",
-                    ],
-                    "results": ["Approximately +15% buyer engagement"],
-                    "metrics": [
-                        {"claim": "+15% buyer engagement", "type": "verified_metric",
+                    "decisions": [
+                        {"claim": "Limited the MVP to headlines instead of the whole deal teaser",
+                         "rationale": "changing several listing elements at once would have hidden which change moved engagement; a narrow MVP isolated the incremental impact",
+                         "source": "candidate_provided"},
+                        {"claim": "Fell back to the original headline when generated quality was insufficient",
+                         "rationale": "optimize for safe improvement, not generation rate",
                          "source": "verified_resume"},
                     ],
+                    "actions": [
+                        "Led three engineers in launching AI-generated deal headlines in a customer-facing marketplace",
+                        "Defined MVP scope, prompt design, evaluation criteria, user experience and launch criteria",
+                        "Worked with Customer Success to define what a high-quality headline is",
+                        "Built QA and rubric-based audits covering factual accuracy, relevance and salience, alignment with customer expectations and avoidance of misleading output",
+                        "Used human review, a control group and a phased rollout, with quality evaluation built into the launch process",
+                    ],
+                    "owned": [
+                        "MVP scope", "prompt design", "evaluation criteria", "user experience",
+                        "launch criteria",
+                    ],
+                    "results": ["15% engagement lift on affected deals against a control group"],
+                    "metrics": [
+                        {"claim": "15% engagement lift on AI-enhanced listings against a control group",
+                         "type": "verified_metric", "source": "verified_resume",
+                         "caveat": "Do not call it click-through, pursuit conversion or statistically "
+                                   "significant, and do not call it an A/B test — 'against a control "
+                                   "group' is the established method."},
+                    ],
                     "metric_variants": [],
                     "possible_metric_to_validate": [
+                        {"claim": "The exact engagement metric behind the 15% lift", "source": "needs_validation"},
+                        {"claim": "Experiment duration, sample size and statistical significance", "source": "needs_validation"},
                         {"claim": "Share of listings where the AI headline was kept over the original", "source": "needs_validation"},
                         {"claim": "Rubric audit pass rate", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "Shipped customer-facing generative AI before the JPM AI work", "source": "supported_inference"},
-                        {"claim": "The product optimized for safe improvement rather than generation rate: when output quality was uncertain, preserve the original copy",
-                         "source": "supported_inference"},
-                        {"claim": "Evaluation and guardrail design", "source": "supported_inference"},
+                        {"claim": "Customer-facing generative AI before the JPMorgan AI work", "source": "supported_inference"},
+                        {"claim": "Hypothesis-driven product development and experimental discipline", "source": "supported_inference"},
+                        {"claim": "Evaluation and guardrail design with human-in-the-loop review", "source": "supported_inference"},
                     ],
-                    "skills": ["generative AI", "evaluation", "guardrails", "marketplace",
-                               "content generation", "buyer engagement"],
+                    "skills": ["generative AI", "controlled experimentation", "AI evaluation",
+                               "prompt design", "guardrails", "MVP prioritization",
+                               "human-in-the-loop", "buyer engagement"],
                     "technologies": ["LLMs"],
-                    "keywords": ["generative AI", "guardrails", "fallback", "content quality"],
+                    "keywords": ["generative AI", "control group", "experimentation", "guardrails",
+                                 "fallback", "content quality", "engagement"],
                 },
                 {
-                    "name": "Analytics instrumentation",
-                    "problem": "Product decisions needed behavioral evidence across web and mobile.",
-                    "actions": [
-                        "Integrated GA4 and FullStory across web and mobile",
-                        "Used the instrumentation for roadmap prioritization, post-launch monitoring and rapid iteration",
+                    "id": "axial.mobile",
+                    "label": "Mobile redesign",
+                    "name": "Mobile product strategy and redesign",
+                    "status": "launched",
+                    "origination": (
+                        "The initial request came from customer demand and leadership, not "
+                        "Sofia. She then owned the product strategy and execution. Never claim "
+                        "she originated the initiative."
+                    ),
+                    "problem": (
+                        "Customers asked for a better mobile experience. Buyers used Axial on "
+                        "mobile far more than sellers, so the buy side was the priority."
+                    ),
+                    "discovery": [
+                        "Research with approximately 30-40 customers: interviews and usability testing",
+                        "Behavioral analytics from FullStory sessions and GA4",
                     ],
-                    "results": ["Behavioral data available for prioritization and post-launch monitoring"],
+                    "decisions": [
+                        {"claim": "Prioritized responsive web before committing to a native app",
+                         "rationale": "validate the experience before a native investment, avoid an immature app drawing poor App Store reviews, choose a codebase that eases a future app, and keep the native option open",
+                         "source": "candidate_provided"},
+                        {"claim": "Scoped to high-frequency buyer touchpoints: deal discovery, pursuits, document access and messaging",
+                         "rationale": "focus investment on validated customer needs",
+                         "source": "candidate_provided"},
+                    ],
+                    "actions": [
+                        "Defined mobile product strategy through research with approximately 30-40 customers",
+                        "Owned roadmap, requirements, workflow prioritization, release strategy and performance measurement",
+                        "Led product work across seven engineers and two designers over six to eight months",
+                        "Measured mobile usage with GA4; learned that routine interactions had to be simplified",
+                    ],
+                    "results": ["Mobile engagement up 127% at launch"],
+                    "metrics": [
+                        {"claim": "led the initiative across 7 engineers and 2 designers",
+                         "type": "verified_metric", "source": "candidate_provided",
+                         "caveat": "A cross-functional team, never direct reports."},
+                        {"claim": "research with ~30-40 customers",
+                         "type": "approximate_supported_metric", "source": "candidate_provided"},
+                        {"claim": "six-to-eight-month (multi-quarter) initiative",
+                         "type": "approximate_supported_metric", "source": "candidate_provided"},
+                    ],
+                    "metric_variants": [
+                        {"claim": "mobile engagement up 127% at launch",
+                         "type": "verified_metric", "source": "verified_resume",
+                         "basis": "launch measurement",
+                         "use_when": "the default — the primary resume metric for this project"},
+                        {"claim": "~15% sustained mobile usage lift",
+                         "type": "approximate_supported_metric", "source": "candidate_provided",
+                         "basis": "longer-term measurement; period unconfirmed",
+                         "use_when": "only when a role explicitly rewards durable outcomes over launch spikes"},
+                    ],
+                    "metric_warning": (
+                        "Separate measurements of the same project. Use exactly ONE per bullet; "
+                        "never combine or sum them. Prefer 127% at launch."
+                    ),
+                    "possible_metric_to_validate": [
+                        {"claim": "~18% mobile buyer retention improvement (old resume; definition unconfirmed)", "source": "needs_validation"},
+                        {"claim": "Mobile deal pursuits up ~12% (period unconfirmed)", "source": "needs_validation"},
+                        {"claim": "Measurement period for the sustained-usage figure", "source": "needs_validation"},
+                        {"claim": "A native app was later built", "source": "needs_validation"},
+                        {"claim": "Specific design changes made after launch", "source": "needs_validation"},
+                    ],
+                    "framing": [
+                        {"claim": "Staged product investment: validate before committing to native", "source": "supported_inference"},
+                        {"claim": "Customer segmentation: prioritized buyers, the heavier mobile users", "source": "supported_inference"},
+                        {"claim": "Multi-quarter cross-functional product leadership", "source": "supported_inference"},
+                    ],
+                    "skills": ["mobile", "product strategy", "user research", "usability testing",
+                               "customer segmentation", "roadmap prioritization", "product analytics",
+                               "cross-functional leadership", "engagement"],
+                    "technologies": ["GA4", "FullStory", "responsive web"],
+                    "keywords": ["mobile", "responsive", "deal discovery", "usability testing",
+                                 "engagement", "native app"],
+                },
+                {
+                    "id": "axial.passport",
+                    "label": "Passport",
+                    "name": "Passport — marketplace identity, trust and reputation",
+                    "status": "launched",
+                    "problem": (
+                        "Marketplace participants needed better information about the "
+                        "identity, credibility and transaction history of counterparties; "
+                        "ordinary profiles did not convey reputation."
+                    ),
+                    "actions": [
+                        "Owned Passport across discovery, product strategy, requirements, design and launch",
+                        "Surfaced historical transaction activity on user profiles — signed NDAs, CIMs viewed, signed LOIs and closed deals",
+                    ],
+                    "results": ["A marketplace identity and reputation product designed to improve trust and transparency between participants"],
                     "metrics": [],
                     "metric_variants": [],
+                    "metric_warning": (
+                        "No outcome is attributable to Passport. Never attach the ~18% "
+                        "month-over-month signed-LOI figure (down-funnel reporting) to it."
+                    ),
+                    "possible_metric_to_validate": [
+                        {"claim": "Any measured outcome of Passport", "source": "needs_validation"},
+                        {"claim": "Specific product trade-offs and later iterations", "source": "needs_validation"},
+                    ],
+                    "framing": [
+                        {"claim": "Zero-to-one marketplace trust and reputation product", "source": "supported_inference"},
+                    ],
+                    "use_when": "marketplace, identity, trust, reputation and fintech roles",
+                    "skills": ["marketplace trust", "identity", "reputation systems",
+                               "user profiles", "zero-to-one"],
+                    "technologies": [],
+                    "keywords": ["trust", "reputation", "identity", "profiles", "transparency"],
+                },
+                {
+                    "id": "axial.notifications",
+                    "label": "Notification platform",
+                    "name": "Notification infrastructure migration",
+                    "status": "launched",
+                    "problem": "Email notification infrastructure was unreliable and hard to maintain, generating support tickets.",
+                    "actions": [
+                        "Migrated 15 email notification types to Courier",
+                        "Resolved notification threading issues",
+                        "Documented the notification architecture",
+                    ],
+                    "results": ["Notification-related support tickets reduced 44%"],
+                    "metrics": [
+                        {"claim": "15 email notification types migrated to Courier",
+                         "type": "verified_metric", "source": "verified_resume"},
+                        {"claim": "notification-related support tickets reduced 44%",
+                         "type": "verified_metric", "source": "verified_resume"},
+                    ],
+                    "metric_variants": [],
+                    "positioning": (
+                        "Useful for technical, platform, infrastructure and customer-experience "
+                        "roles. Low priority on general and AI PM resumes: it reinforces "
+                        "execution positioning."
+                    ),
+                    "possible_metric_to_validate": [
+                        {"claim": "Deliverability or open-rate change after the migration", "source": "needs_validation"},
+                    ],
+                    "framing": [
+                        {"claim": "Platform reliability work measured in customer support load", "source": "supported_inference"},
+                    ],
+                    "skills": ["platform", "notifications", "migration", "customer experience",
+                               "support reduction"],
+                    "technologies": ["Courier"],
+                    "keywords": ["notifications", "email", "migration", "infrastructure",
+                                 "support tickets"],
+                },
+                {
+                    "id": "axial.analytics",
+                    "label": "Product analytics",
+                    "name": "Product analytics and instrumentation",
+                    "status": "launched",
+                    "problem": "Product decisions needed behavioral and funnel evidence across web and mobile.",
+                    "actions": [
+                        "Instrumented GA4 and FullStory across web and mobile",
+                        "Partnered with data science on SQL and Hex funnel and transaction reporting",
+                        "Used behavioral data for discovery, roadmap prioritization, post-launch monitoring and iteration",
+                    ],
+                    "results": ["Behavioral and funnel data available for prioritization and post-launch monitoring"],
+                    "metrics": [],
+                    "metric_variants": [],
+                    "positioning": (
+                        "Prefer folding these capabilities into project bullets (SmartShare's "
+                        "funnel analysis, mobile's GA4 research) over a standalone "
+                        "instrumentation bullet."
+                    ),
                     "possible_metric_to_validate": [
                         {"claim": "Number of shipped decisions attributable to the instrumentation", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "Data-driven iteration as a working practice, not a one-off", "source": "supported_inference"},
+                        {"claim": "Data-driven iteration as a working practice", "source": "supported_inference"},
                     ],
-                    "skills": ["product analytics", "instrumentation", "roadmap prioritization"],
-                    "technologies": ["GA4", "FullStory"],
-                    "keywords": ["analytics", "instrumentation", "behavioral data"],
+                    "skills": ["product analytics", "instrumentation", "funnel analysis", "SQL"],
+                    "technologies": ["GA4", "FullStory", "SQL", "Hex"],
+                    "keywords": ["analytics", "instrumentation", "behavioral data", "funnel reporting"],
                 },
                 {
+                    "id": "axial.transaction_reporting",
+                    "label": "Transaction reporting",
                     "name": "Down-funnel / transaction reporting",
+                    "status": "launched",
                     "problem": "Down-funnel transaction activity was under-measured.",
                     "actions": ["Built down-funnel and transaction reporting"],
                     "results": ["Increased visibility into down-funnel and LOI activity"],
@@ -557,7 +1024,7 @@ EXPERIENCE_BANK = {
                          "caveat": "Always keep the YoY timeframe attached."},
                         {"claim": "LOI-related activity ~+18% month over month",
                          "type": "approximate_supported_metric", "source": "candidate_provided",
-                         "caveat": "Always keep the MoM timeframe attached."},
+                         "caveat": "Always keep the MoM timeframe attached. Never attribute it to Passport."},
                     ],
                     "metric_warning": "Never restate either number without its original timeframe.",
                     "metric_variants": [],
@@ -571,6 +1038,26 @@ EXPERIENCE_BANK = {
                     "technologies": [],
                     "keywords": ["down-funnel", "LOI", "transaction reporting"],
                 },
+                {
+                    "id": "axial.design_system",
+                    "label": "Design system",
+                    "name": "Storybook design system",
+                    "status": "launched",
+                    "problem": "Front-end development needed shared, reusable UI components.",
+                    "actions": ["Worked on Axial's Storybook design system"],
+                    "results": [],
+                    "metrics": [],
+                    "metric_variants": [],
+                    "use_when": "platform, developer-experience and design-systems roles only",
+                    "possible_metric_to_validate": [
+                        {"claim": "~60% improvement in front-end development velocity (definition and attribution unconfirmed)", "source": "needs_validation"},
+                        {"claim": "Sofia's specific role in the design system work", "source": "needs_validation"},
+                    ],
+                    "framing": [],
+                    "skills": ["design systems", "developer experience"],
+                    "technologies": ["Storybook"],
+                    "keywords": ["design system", "Storybook", "component library"],
+                },
             ],
             "resume_claims_without_detail": [
                 {"claim": "improved onboarding", "source": "verified_resume",
@@ -581,8 +1068,8 @@ EXPERIENCE_BANK = {
             ],
             "additional_themes": [
                 "onboarding", "buyer/seller marketplace matching", "anonymized matching",
-                "NDA e-sign / confidentiality workflows", "CIM watermarking", "buyside digest",
-                "deal discovery", "transaction funnel", "customer feedback and behavior analysis",
+                "buyside digest", "deal discovery", "transaction funnel",
+                "customer feedback and behavior analysis", "sell-side experience",
             ],
         },
 
@@ -594,33 +1081,32 @@ EXPERIENCE_BANK = {
             "location": "Remote",
             "domain": "Enterprise data infrastructure / event streaming",
             "summary": (
-                "Technical consulting and engineering for Fortune 500 banking and "
-                "insurance clients on Apache Kafka and event-streaming systems."
+                "Technical consulting for Fortune 500 banking and insurance clients on "
+                "Apache Kafka and enterprise event-streaming systems."
             ),
             "positioning": (
-                "This role carries no metrics and none should be manufactured for it. "
-                "Its value is qualitative: a genuine technical foundation, enterprise "
-                "customers, Kafka and event-driven architecture, infrastructure, "
-                "translating technical requirements into customer solutions, regulated "
-                "banking and insurance exposure, and the ability to hold a conversation "
-                "with deeply technical engineers and customers. "
-                "Compress it on general PM resumes. Make it prominent — expanded, near "
-                "the top — for technical PM, AI infrastructure, platform, forward-deployed "
-                "and developer-product roles. It is the reason Sofia is not a "
-                "non-technical PM."
+                "A technical foundation, not product management: never frame it as PM "
+                "experience or imply formal product ownership, and never manufacture a "
+                "metric for it. General and AI PM resumes: one concise bullet. Technical / "
+                "platform resumes: one to two bullets on enterprise infrastructure, "
+                "requirements and architecture. Deployment-strategist resumes: up to two "
+                "bullets on customer-embedded technical work. It stays in reverse "
+                "chronological position on every version."
             ),
             "projects": [
                 {
+                    "id": "confluent.kafka",
+                    "label": "Kafka adoption",
                     "name": "Enterprise Kafka adoption and modernization",
+                    "status": "consulting engagement",
                     "problem": (
                         "Fortune 500 banking and insurance organizations needed to modernize "
                         "toward real-time, event-driven data infrastructure."
                     ),
                     "actions": [
-                        "Helped Fortune 500 banking and insurance clients design Kafka adoption strategies",
-                        "Worked on multi-year modernization approaches",
-                        "Addressed security and compliance requirements",
-                        "Translated technical systems into enterprise implementation plans",
+                        "Advised Fortune 500 banking and insurance clients on Apache Kafka adoption strategies",
+                        "Translated business, technical, security and compliance requirements into modernization plans",
+                        "Worked with enterprise engineering stakeholders on infrastructure, data latency, security and compliance",
                     ],
                     "results": [
                         "Modernized event-streaming infrastructure to reduce data latency and meet security and compliance requirements",
@@ -635,9 +1121,8 @@ EXPERIENCE_BANK = {
                         {"claim": "Named industries or deal sizes that can be disclosed", "source": "needs_validation"},
                     ],
                     "framing": [
-                        {"claim": "Customer-embedded / forward-deployed technical work", "source": "supported_inference"},
-                        {"claim": "Credible technical foundation in APIs, streaming data, infrastructure and enterprise architecture", "source": "supported_inference"},
-                        {"claim": "Direct collaboration with deeply technical engineers and customers", "source": "supported_inference"},
+                        {"claim": "Customer-embedded technical work with enterprise clients", "source": "supported_inference"},
+                        {"claim": "Technical foundation in APIs, streaming data, distributed systems and enterprise architecture", "source": "supported_inference"},
                         {"claim": "Regulated-industry exposure in banking and insurance", "source": "supported_inference"},
                     ],
                     "skills": ["Apache Kafka", "event streaming", "distributed systems",
@@ -645,7 +1130,7 @@ EXPERIENCE_BANK = {
                                "security and compliance", "client communication"],
                     "technologies": ["Apache Kafka", "event streaming", "distributed/real-time data systems"],
                     "keywords": ["Kafka", "event-driven", "real-time data", "enterprise",
-                                 "modernization", "forward deployed"],
+                                 "modernization", "infrastructure"],
                 },
             ],
         },
@@ -656,37 +1141,54 @@ EXPERIENCE_BANK = {
     # -----------------------------------------------------------------------
     "personal_projects": [
         {
-            "name": "AI Daily Brief",
+            "id": "personal.ai_daily_brief",
+            "label": "AI Daily Brief",
+            "name": "AI Daily Brief Highlights",
             "type": "Personal / builder project",
             "label_rule": (
                 "Always label as a personal project. Never imply it was a commercial "
-                "product, had external users, or ran at production scale."
+                "product, had external users, or ran at scale. Include a link only once "
+                "a live URL is confirmed."
             ),
-            "problem": "Wanted a personalized intelligence and content briefing workflow.",
+            "origination": "Identified independently, from Sofia's own need to keep up with AI news.",
+            "problem": (
+                "The AI industry moves fast, and staying informed meant listening to "
+                "long daily podcasts."
+            ),
             "actions": [
-                "Built a pipeline covering podcast ingestion, transcription and retrieval",
-                "Added web context and AI-generated summaries",
-                "Added background functions and automation with human review",
+                "Built an AI-powered news tool that turns daily AI Daily Brief podcast episodes into concise highlights",
+                "Added calendar-based navigation across episodes and dates",
+                "Linked related articles for deeper reading on selected developments",
+                "Built a pipeline covering podcast ingestion, transcription and retrieval, with AI-generated summaries",
             ],
-            "results": ["A working personal briefing workflow"],
+            "decisions": [
+                {"claim": "Prioritized features from her own use case: less time to stay informed, easy navigation of past updates, deeper exploration through related reading",
+                 "rationale": "a product built for a user she understood directly",
+                 "source": "candidate_provided"},
+            ],
+            "results": ["A working personal AI news-intelligence tool"],
             "metrics": [],
             "possible_metric_to_validate": [
-                {"claim": "How long it has run and whether it is used daily", "source": "needs_validation"},
+                {"claim": "Users, traffic or engagement", "source": "needs_validation"},
+                {"claim": "Exact stack (OpenAI API, podcast RSS feeds)", "source": "needs_validation"},
+                {"claim": "Live URL", "source": "needs_validation"},
             ],
             "use_as_evidence_of": [
-                "hands-on experimentation", "RAG / retrieval", "pipelines",
-                "LLM APIs", "workflow design", "building outside formal job responsibilities",
+                "independent product development", "hands-on AI experimentation",
+                "LLM APIs", "summarization", "retrieval", "building outside formal job responsibilities",
             ],
-            "skills": ["RAG", "retrieval", "pipelines", "workflow design", "transcription"],
+            "skills": ["summarization", "retrieval", "pipelines", "product design"],
             "technologies": ["LLMs", "transcription", "retrieval"],
-            "keywords": ["RAG", "ingestion", "summarization", "automation"],
+            "keywords": ["summarization", "news intelligence", "podcast", "AI tools"],
         },
         {
+            "id": "personal.job_agent",
+            "label": "Job Opportunity Agent",
             "name": "Job Opportunity Agent",
             "type": "Personal / builder project",
             "label_rule": (
                 "Always label as a personal learning project. Never imply users, "
-                "customers or production scale."
+                "customers or scale."
             ),
             "problem": "Wanted to understand agent architecture directly rather than through a framework.",
             "actions": [
@@ -700,7 +1202,7 @@ EXPERIENCE_BANK = {
                 "Agent takes a job description, compares it against a structured candidate profile, and returns APPLY / MAYBE / SKIP",
                 "Distinguishes hard constraints from strong preferences",
                 "Decides whether external research could materially change the recommendation and searches selectively",
-                "Refines a follow-up search based on prior results",
+                "Generates a tailored resume, choosing among four positioning versions for each posting",
             ],
             "metrics": [],
             "possible_metric_to_validate": [],
@@ -770,20 +1272,26 @@ EXPERIENCE_BANK = {
     ],
 
     "skills": {
-        "product": ["Product management", "AI product management", "customer discovery",
-                    "0->1 product development", "workflow design", "marketplace products",
-                    "product analytics", "experimentation and measurement",
-                    "stakeholder management", "cross-functional execution"],
-        "ai": ["LLM-powered products", "RAG", "LLM evaluation", "LLM-as-judge",
-               "prompt design and iteration", "rubric design", "AI failure-mode analysis",
-               "human-in-the-loop systems", "guardrail design"],
-        "technical": ["API integrations", "Apache Kafka", "event streaming", "SQL",
+        "product": ["Product strategy", "roadmap prioritization", "customer discovery",
+                    "user research", "MVP definition", "funnel optimization",
+                    "conversion optimization", "product analytics",
+                    "controlled experimentation", "go-to-market", "product adoption",
+                    "zero-to-one product development", "marketplace products",
+                    "cross-functional leadership"],
+        "ai": ["AI product strategy", "generative AI", "LLM-powered products", "RAG",
+               "LLM evaluation", "LLM-as-judge", "AI quality metrics",
+               "prompt design and iteration", "rubric design", "agentic workflows",
+               "multi-agent systems", "human-in-the-loop systems", "guardrail design",
+               "Jobs-to-be-Done taxonomy"],
+        "technical": ["API integrations", "webhooks", "data validation", "business rules",
+                      "Apache Kafka", "event streaming", "SQL",
                       "analytics instrumentation", "enterprise technical architecture"],
-        "tools": ["GA4", "FullStory", "Figma", "Courier", "Python", "Anthropic API"],
+        "tools": ["SQL", "Hex", "GA4", "FullStory", "Figma", "Courier", "Python",
+                  "Anthropic API"],
         "domains": ["B2B SaaS", "marketplaces", "fintech / capital markets", "M&A",
-                    "enterprise AI", "private wealth"],
-        "collaboration": ["Legal / Risk / Compliance", "Design", "Engineering",
-                          "Data Science", "Sales", "Operations"],
+                    "enterprise AI", "wealth management", "regulated products"],
+        "collaboration": ["Engineering", "Design", "Data Science", "Customer Success",
+                          "Sales", "GTM", "Legal / Risk / Compliance", "Executive leadership"],
         "on_resume": {
             "source": "verified_resume",
             "items": ["Apache Kafka", "API integrations", "Figma", "FullStory",
@@ -795,44 +1303,89 @@ EXPERIENCE_BANK = {
             "Do not claim expert-level hands-on software engineering. Sofia is "
             "technically fluent with an engineering/consulting foundation, but "
             "positioning stays product-first unless the role specifically rewards "
-            "technical implementation."
+            "technical implementation. Do not claim formal A/B testing: the established "
+            "method is a control-group comparison."
         ),
     },
 
+    # Product decisions with their reasoning. The evidence the brief most wants
+    # on the page, and the material for "tell me about a hard trade-off".
+    "product_judgment_examples": [
+        {"project_id": "axial.smartshare",
+         "claim": "Enabled document automation by default with seller opt-out, and left buyer-level permissions out of the MVP because their engineering cost was not justified",
+         "demonstrates": ["adoption design", "marketplace incentives", "customer autonomy", "engineering trade-offs"]},
+        {"project_id": "axial.partner_integrations",
+         "claim": "Chose API integrations over CSV uploads to bring the product into customers' existing CRM workflows rather than adding manual steps",
+         "demonstrates": ["customer-centric B2B strategy", "adoption thinking", "investment prioritization"]},
+        {"project_id": "axial.ai_headlines",
+         "claim": "Limited the first AI release to headlines rather than the whole teaser so the engagement lift could be attributed",
+         "demonstrates": ["experimental discipline", "MVP prioritization", "hypothesis-driven development"]},
+        {"project_id": "axial.mobile",
+         "claim": "Shipped responsive web before a native app, validating the experience while keeping the native option open and avoiding launch risk",
+         "demonstrates": ["staged investment", "technical judgement", "risk management"]},
+        {"project_id": "jpm.feedback_classification",
+         "claim": "Redesigned the taxonomy instead of treating classification failures purely as a model problem",
+         "demonstrates": ["root cause analysis", "problem reframing"]},
+    ],
+
+    # Rules that apply everywhere, in addition to each claim's own caveats.
+    "restrictions": [
+        "No revenue, ARR, profitability, P&L or company-level OKR claims",
+        "No formal people management or direct reports",
+        "No adoption or measured savings for a rollout that is only targeted",
+        "No accuracy figure for the new feedback classifier",
+        "No experiment sample sizes, durations or statistical significance",
+        "No measurement periods that the bank does not state",
+        "No technologies or architecture choices the bank does not name",
+        "No outcomes for in-development work",
+        "No exclusive ownership of shared or team accomplishments",
+        "No metrics for personal projects",
+        "No NPS or formal retention improvements",
+        "No SDKs, developer portals, API marketplaces or reusable integration platforms",
+        "No foundation-model training, research-scale benchmarks or ML infrastructure",
+    ],
+
     "interview_stories": [
-        {"id": 1, "title": "Ambiguous AI / eval problem",
+        {"id": 1, "title": "Defining correct for an AI product",
          "source": "JPMorgan Chase — LLM evaluation framework",
-         "story": "The hard problem was not 'make the model better'. The first challenge was defining what correct meant.",
-         "use_for": ["ambiguous product problems", "AI evals", "product quality", "0->1 AI",
+         "story": "The hard problem was not 'make the model better'. It was defining what correct meant: advisor expectations and compliance requirements turned into 36 scenarios, 12 criteria and hard-fail thresholds that guided prompt iteration and pilot readiness.",
+         "use_for": ["ambiguous product problems", "AI evals", "product quality", "release readiness",
                      "working without a playbook", "model reliability"]},
-        {"id": 2, "title": "Broken system -> AI redesign",
+        {"id": 2, "title": "Reframing a failing system",
          "source": "JPMorgan Chase — AI feedback classification",
-         "story": "A legacy ML system ran at 30-60% errors. Reframed the problem, shipped an LLM + RAG pipeline, cut manual triage ~80%.",
-         "use_for": ["replacing legacy ML", "measurable AI impact", "operational leverage", "human-in-the-loop systems"]},
-        {"id": 3, "title": "User discovery plus regulated shipping",
+         "story": "A legacy classifier ran at 30-60% errors. The root cause was an overlapping taxonomy, not just the model. Redesigned the taxonomy, moved to LLM + RAG, and cut manual triage from ~50 to ~10 hours a month.",
+         "use_for": ["root cause analysis", "problem reframing", "measurable AI impact",
+                     "replacing legacy ML", "human-in-the-loop systems"]},
+        {"id": 3, "title": "Customer discovery in a regulated AI product",
          "source": "JPMorgan Chase — AI meeting summarization",
-         "story": "Advisor discovery interviews turned into 3 summarization templates, shipped through Legal, Risk and Compliance to ~5,000 advisors.",
-         "use_for": ["customer discovery", "regulated environments", "Legal/Risk/Compliance", "AI trust", "enterprise rollout"]},
-        {"id": 4, "title": "Shipping / marketplace impact",
-         "source": "Axial — mobile product redesign",
-         "story": "Led a responsive redesign across ~2 designers and ~7 engineers, with a large measured lift at launch.",
-         "use_for": ["end-to-end PM ownership", "cross-functional leadership", "measurable launch results",
-                     "customer experience", "mobile"]},
-        {"id": 5, "title": "Technical / platform product",
-         "source": "Axial — partner API integrations, plus Confluent",
-         "story": "Shipped API integrations covering more than 60% of deal flow, on a foundation of Kafka and event-streaming consulting for Fortune 500 clients.",
-         "use_for": ["technical PM", "APIs", "integrations", "platform", "infrastructure", "data"]},
-        {"id": 6, "title": "Workflow / funnel optimization",
-         "source": "Axial — NDA/CIM workflows",
-         "story": "Rebuilt the confidentiality workflow and moved 7-day CIM sharing from ~16% to ~37%.",
-         "use_for": ["funnels", "marketplace transaction workflows", "conversion", "user friction",
-                     "operational automation"]},
-        {"id": 7, "title": "Early generative-AI product",
+         "story": "Advisor interviews showed different documentation needs, which became 3 differentiated summarization templates; pilot advisors chosen with GTM, weekly town-hall feedback, phased rollout targeting ~5,000 advisors.",
+         "use_for": ["customer discovery", "customer segmentation", "regulated environments",
+                     "pilot programs", "enterprise rollout"]},
+        {"id": 4, "title": "Originating a conversion feature",
+         "source": "Axial — SmartShare",
+         "story": "Found a conversion bottleneck in complaints, interviews and funnel data; conceived SmartShare, pitched it to the CEO, shipped it default-on with seller opt-out and without buyer-level permissions; it contributed to pursuit-to-CIM conversion rising from 35% to 58%.",
+         "use_for": ["product origination", "executive influence", "funnels", "conversion",
+                     "MVP trade-offs", "go-to-market", "adoption"]},
+        {"id": 5, "title": "Supply growth through workflow fit",
+         "source": "Axial — partner integrations",
+         "story": "Declining supply and partner CRM friction; chose API integrations over CSV uploads so advisors could stay in their CRMs; defined validation and update rules; new supply from the two partners (60% of deal supply) rose 39%.",
+         "use_for": ["B2B strategy", "marketplace supply", "technical PM", "APIs",
+                     "partner management", "alternatives considered"]},
+        {"id": 6, "title": "Staged mobile investment",
+         "source": "Axial — mobile redesign",
+         "story": "Research with ~30-40 customers and GA4/FullStory data; chose responsive web before native and focused on high-frequency buyer workflows; led 7 engineers and 2 designers for six to eight months; engagement up 127% at launch.",
+         "use_for": ["product strategy", "user research", "cross-functional leadership",
+                     "staged investment", "customer experience", "mobile"]},
+        {"id": 7, "title": "Experimental discipline with generative AI",
          "source": "Axial — AI-generated deal headlines",
-         "story": "Shipped customer-facing generative AI with rubric audits and a fallback to original copy when quality was uncertain — optimizing for safe improvement, not generation rate.",
-         "use_for": ["GenAI", "guardrails", "evaluation", "product metrics", "model uncertainty"]},
-        {"id": 8, "title": "Builder / agent story",
-         "source": "Personal — Job Opportunity Agent and AI Daily Brief",
+         "story": "Scoped the first AI release to headlines only so the effect could be isolated; prompts, rubric audits, human review, fallback to the original copy, phased rollout; 15% engagement lift against a control group.",
+         "use_for": ["GenAI", "experimentation", "guardrails", "evaluation", "MVP scoping"]},
+        {"id": 8, "title": "Agentic product intelligence (in progress)",
+         "source": "JPMorgan Chase — multi-agent advisor experience intelligence",
+         "story": "Developing coordinator, producer and critic agents on a Jobs-to-be-Done taxonomy to turn scattered advisor feedback into root causes and product opportunities, with a golden-dataset evaluation planned. No outcomes yet.",
+         "use_for": ["agentic AI", "multi-agent systems", "product intelligence", "evaluation planning"]},
+        {"id": 9, "title": "Builder / agent story",
+         "source": "Personal — Job Opportunity Agent and AI Daily Brief Highlights",
          "story": "Built an agent with tool use and an eval harness from scratch, without a framework, starting from a non-agentic baseline as a control.",
          "use_for": ["agents", "hands-on AI", "side projects", "building without a framework",
                      "learning quickly", "product and technical fluency"]},
@@ -854,6 +1407,11 @@ def _walk_projects():
             yield role["company"], project
     for project in EXPERIENCE_BANK["personal_projects"]:
         yield "Personal", project
+
+
+def project_ids() -> dict:
+    """{project id: (company, project)} — how resume_versions.py points in."""
+    return {project["id"]: (company, project) for company, project in _walk_projects()}
 
 
 def missing_fields() -> list:
@@ -881,6 +1439,9 @@ def is_populated() -> bool:
 def blocked_claims() -> list:
     """Every needs_validation claim. These must never reach a document."""
     out = []
+    for role in EXPERIENCE_BANK["roles"]:
+        for entry in role.get("possible_metric_to_validate", []):
+            out.append((role["company"], "(role)", entry["claim"]))
     for company, project in _walk_projects():
         for entry in project.get("possible_metric_to_validate", []):
             out.append((company, project["name"], entry["claim"]))

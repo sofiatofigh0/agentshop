@@ -37,6 +37,7 @@ agent.py                  orchestration, the agent loop, interactive input
 tools.py                  the search_web tool: schema + implementation
 candidate_profile.py      what Sofia wants — preferences, goals, constraints
 experience_bank.py        what Sofia has done — the factual source of truth
+resume_versions.py        how that evidence is positioned: four resume versions, routing
 application_generator.py  deterministic resume / letter / strategy pipeline
 ats.py                    keyword extraction and scoring, the way a screener does it
 models.py                 which model runs each step, at what effort, at what price
@@ -52,7 +53,10 @@ web/                      the portfolio demo (see web section below)
 Two files hold facts and they are deliberately separate. `candidate_profile.py`
 is *preference* — it decides APPLY / MAYBE / SKIP. `experience_bank.py` is
 *evidence* — it is the only thing generated materials may draw on. Nothing
-written into a resume can come from the profile.
+written into a resume can come from the profile. A third file,
+`resume_versions.py`, is *positioning*: which version of the resume a posting
+gets and which evidence leads it. It can reorder and emphasize the bank; it can
+never add to it.
 
 ### Agent vs workflow
 
@@ -73,6 +77,7 @@ send the job description + tool definitions
 
 ```
 evidence map  -> resume draft -> [rephrasing pass]
++ version choice
 + ATS keywords
               -> cover letter -> application strategy
               -> ATS report (plain Python, no model)
@@ -113,6 +118,48 @@ resume back against the bank, so read it before you send it.
 The bank also tags every claim with provenance — `verified_resume`,
 `candidate_provided`, `supported_inference`, or `needs_validation`. The last is
 never usable in a document, however hedged.
+
+## Resume versions
+
+One evidence bank, four genuinely different resumes. They differ in identity,
+in how much space each employer gets, in which projects lead, in which part of
+each project is emphasized, in which metric is used, in technical depth and in
+skills — not just in the summary line.
+
+| Version | For postings whose mandate is | Leads with |
+|---|---|---|
+| `general_pm` | a customer-facing product and roadmap; growth, conversion, engagement; marketplaces; customer experience | Axial (5–6 bullets): portfolio ownership, partner supply growth, SmartShare conversion, mobile strategy, AI headline experiment |
+| `ai_pm` | AI-powered experiences, agents, AI evaluation or model behavior | JPMorgan (4 bullets): feedback classification, eval framework, summarization, multi-agent; Axial led by AI headlines |
+| `technical_pm` | APIs, integrations, data or AI platforms, enterprise infrastructure | API specs and data integrity, classification architecture, eval standards; Confluent gets more room |
+| `deployment_strategist` | deploying AI into customer organizations; forward-deployed work | rollout, pilots, guardrails, partner onboarding, operational ROI; Confluent customer work |
+
+**Who chooses.** The model, during the evidence map — the one call that is
+already reading the posting against the bank. The routing rules tell it to
+choose by the *product mandate*, the problem the hiring manager is hiring to
+solve, not by the job title. The map opens with `RESUME VERSION: <key>`, then a
+short role analysis, the reason for the choice and the runner-up, the
+requirement table, and a **Selected experience** plan: per employer, which
+project each bullet is about, the angle to take for this posting, and the one
+metric to use, plus what was deliberately left out.
+
+**What Python does with it.** `resume_versions.route()` reads the choice back
+and names it to the resume, cover letter and strategy writers, so all three
+position the candidate the same way. If the map did not state a version
+cleanly, a plain keyword count picks one so the run never stalls; either way,
+the choice and where it came from land in `run.json`. No extra model call.
+
+**What the candidate gets back.** The resume itself, plus — in the strategy
+brief, never in the resume — the version chosen and why, the tailoring
+decisions, the gaps, and the specific claims to check before sending
+(approximations, "contributing to" attributions, estimates and targets).
+
+The bank behind it carries more than achievements: who originated each
+initiative, what Sofia owned alone versus shared, the product decisions and
+their rationale, and which work is still in development. Claims Sofia has not
+confirmed — an unconfirmed retention figure, a proposed agent mechanism, an
+SLA improvement — sit in `possible_metric_to_validate` lists that are removed
+before any model sees the bank; `tests/test_bank.py` fails if one is placed
+anywhere else.
 
 ## How a resume bullet is shaped
 
@@ -207,7 +254,7 @@ before anything changed. Here is what was adopted and what was not.
 | Two columns get scrambled | Measured, not assumed: this project's own two-column PDF reads back with Education ahead of Experience, and with each row fusing a line from the sidebar to a line from the main column. The upload copy is now one column, and `tests/test_documents.py` keeps both results as a regression guard. |
 | Match the exact job title | The title line is the posting's own title, word for word, or its core when the full title will not fit. The Summary's first sentence repeats it. It never overstates seniority: a "Director of Product" posting gets "Senior Product Manager". |
 | Exact words, not synonyms | Scoring now counts only the posting's own term. A resume that says it another way is shown the exact rewording, and those rewordings go to the rephrasing pass first. |
-| Standard headings | Summary, Skills, Work Experience, Projects, Education. The report flags any heading a parser would have to guess at. |
+| Standard headings | Summary (optional), Work Experience, Education, Projects, Skills — in that order. The report flags any heading a parser would have to guess at. |
 | Contact details in the body | They always were: nothing uses the page margins. |
 | One date format | The bank already used Month Year throughout. The prompt now says why it must stay that way, and the report checks every role. |
 | No icons | Checked by Unicode category; ordinary punctuation passes. |
