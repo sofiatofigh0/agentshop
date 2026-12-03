@@ -359,9 +359,10 @@ class CacheGuards(Pipeline):
 class Recorder:
     """A fake Anthropic client that records both transport paths."""
 
-    def __init__(self, fail_beta=False):
+    def __init__(self, fail_beta=False, text="ok", stop_reason="end_turn"):
         self.calls = []
         self.fail_beta = fail_beta
+        self.text, self.stop_reason = text, stop_reason
         outer = self
 
         def make(beta):
@@ -372,9 +373,22 @@ class Recorder:
                         "unknown beta", response=SimpleNamespace(status_code=400,
                                                                  headers={}, request=None),
                         body=None)
-                return SimpleNamespace(content=[SimpleNamespace(type="text", text="ok")],
-                                       usage=fake_usage(), stop_reason="end_turn")
-            return SimpleNamespace(create=create)
+                return SimpleNamespace(content=[SimpleNamespace(type="text", text=outer.text)],
+                                       usage=fake_usage(), stop_reason=outer.stop_reason)
+
+            class Stream:
+                """messages.stream(...): the request is sent on entering."""
+                def __init__(self, **kwargs):
+                    self.kwargs = kwargs
+
+                def __enter__(self):
+                    self.message = create(**self.kwargs)
+                    return SimpleNamespace(get_final_message=lambda: self.message)
+
+                def __exit__(self, *exc):
+                    return False
+
+            return SimpleNamespace(create=create, stream=Stream)
 
         self.messages = make(False)
         self.beta = SimpleNamespace(messages=make(True))
@@ -395,6 +409,26 @@ class CallShape(unittest.TestCase):
              mock.patch.dict(os.environ, {"ANTHROPIC_MODEL": model}):
             text, usage = gen._call(step, "STEP", "USER", context)
         return client, text
+
+    def test_generation_streams_with_room_for_thinking(self):
+        """Thinking counts against max_tokens; 8000 let the evidence map run dry."""
+        client, _ = self.call("evidence_map")
+        self.assertEqual(client.calls[-1]["max_tokens"], gen.GENERATION_MAX_TOKENS)
+        self.assertGreaterEqual(gen.GENERATION_MAX_TOKENS, 32000)
+
+    def test_a_budget_spent_on_thinking_names_the_step(self):
+        client = Recorder(text="", stop_reason="max_tokens")
+        with mock.patch.object(gen.anthropic, "Anthropic", lambda: client), \
+             mock.patch.dict(os.environ, {"ANTHROPIC_MODEL": "claude-opus-5"}):
+            with self.assertRaisesRegex(RuntimeError, "evidence_map step hit its .*thinking"):
+                gen._call("evidence_map", "STEP", "USER", "CTX")
+
+    def test_a_truncated_document_is_never_returned(self):
+        client = Recorder(text="# Jane Example\n- half a bull", stop_reason="max_tokens")
+        with mock.patch.object(gen.anthropic, "Anthropic", lambda: client), \
+             mock.patch.dict(os.environ, {"ANTHROPIC_MODEL": "claude-opus-5"}):
+            with self.assertRaisesRegex(RuntimeError, "partway through"):
+                gen._call("resume", "STEP", "USER", "CTX")
 
     def test_system_blocks(self):
         client, text = self.call("resume")

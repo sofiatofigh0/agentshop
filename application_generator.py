@@ -290,8 +290,16 @@ def refresh_prefix(context: str):
     return response.usage
 
 
+# Thinking cannot be turned off on current models, and thinking tokens count
+# against max_tokens. A cap sized for the visible document alone lets a hard
+# step — the evidence map most of all — spend the whole budget thinking and
+# return no text. The cap is a ceiling, not a target: unused room is not billed.
+# Caps this large need streaming, or the SDK refuses them over HTTP timeouts.
+GENERATION_MAX_TOKENS = 32000
+
+
 def _call(step: str, instructions: str, user: str, context: str = "",
-          max_tokens: int = 8000) -> tuple:
+          max_tokens: int = GENERATION_MAX_TOKENS) -> tuple:
     """One plain model call. Returns (text, usage).
 
     No tools here — this stage is a fixed pipeline, not an agent loop. `step`
@@ -315,22 +323,34 @@ def _call(step: str, instructions: str, user: str, context: str = "",
     response = None
     if depth is not None:
         try:
-            response = client.beta.messages.create(
+            with client.beta.messages.stream(
                 betas=[models.PER_MESSAGE_EFFORT_BETA],
                 messages=[depth, turn], **kwargs,
-            )
+            ) as stream:
+                response = stream.get_final_message()
         except anthropic.BadRequestError:
             # The beta is not available here. Stop trying, and run this step
             # at the default depth like the rest of the stage.
             models.disable_per_message_effort()
     if response is None:
-        response = client.messages.create(messages=[turn], **kwargs)
+        with client.messages.stream(messages=[turn], **kwargs) as stream:
+            response = stream.get_final_message()
 
     text = "\n".join(b.text for b in response.content if b.type == "text").strip()
+    if response.stop_reason == "max_tokens":
+        # Cut off: either no text at all (the budget went on thinking) or a
+        # document that stops mid-sentence. Neither is safe to write to disk.
+        raise RuntimeError(
+            f"The {step} step hit its {max_tokens}-token limit "
+            + ("before writing anything — thinking used the whole budget"
+               if not text else "partway through its output")
+            + ". Raise GENERATION_MAX_TOKENS in application_generator.py, or lower "
+            "this step's effort in models.py."
+        )
     if not text:
         # Malformed / empty response — fail loudly rather than write an empty file.
         raise RuntimeError(
-            f"The model returned no text (stop_reason={response.stop_reason})."
+            f"The {step} step returned no text (stop_reason={response.stop_reason})."
         )
     return text, response.usage
 
@@ -672,7 +692,7 @@ is worse than no link at all.
 
 def write_cover_letter(context: str, evidence_map: str, guidance: str = "") -> tuple:
     return _call("cover_letter", COVER_LETTER_PROMPT + guidance,
-                 f"EVIDENCE MAP:\n{evidence_map}", context, max_tokens=4000)
+                 f"EVIDENCE MAP:\n{evidence_map}", context, max_tokens=16000)
 
 
 # --------------------------------------------------------------------------
