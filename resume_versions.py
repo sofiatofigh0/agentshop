@@ -76,6 +76,15 @@ VERSIONS = {
             "product strategy, discovery, product-market fit, experimentation and go-to-market are the core of the posting",
         ],
         "headline_hint": "PRODUCT MANAGER | B2B PRODUCTS, MARKETPLACES & GROWTH",
+        "summary_default": {
+            "default": "omit",
+            "when": (
+                "Exclude by default, including for growth and marketplace roles: the "
+                "Axial bullets establish the match on their own. Include only when the "
+                "final_test passes — for example a fintech workflow role where the "
+                "JPMorgan and Axial experience must be connected for the recruiter."
+            ),
+        },
         "summary_hint": (
             "Product Manager with four years of experience building B2B marketplaces "
             "and customer-facing products, driving growth, engagement and conversion "
@@ -156,6 +165,12 @@ VERSIONS = {
             "RAG, prompt design, human-in-the-loop systems or AI reliability are core to the posting",
         ],
         "headline_hint": "AI PRODUCT MANAGER | APPLIED AI, AGENTS & EVALUATION",
+        "summary_default": {
+            "default": "conditional",
+            "when": (
+                "Include when it connects traditional PM experience (Axial's marketplace ownership and experimentation) with applied AI expertise (JPMorgan's evaluation, RAG and agentic work) — the combination is the differentiator. Omit when the AI bullets alone already make the case."
+            ),
+        },
         "summary_hint": (
             "Product Manager with four years of experience developing B2B and AI-powered "
             "products, combining product strategy and experimentation with applied "
@@ -244,6 +259,15 @@ VERSIONS = {
             "technical requirements, architecture, data quality and scalability dominate the posting",
         ],
         "headline_hint": "TECHNICAL PRODUCT MANAGER | APIs, PLATFORMS & AI",
+        "summary_default": {
+            "default": "conditional",
+            "when": (
+                "Include when it establishes the combination of engineering fluency "
+                "(Confluent, Flatiron) and product judgement (Axial, JPMorgan). For "
+                "developer-tools roles, include when it connects enterprise engineering "
+                "experience, technical customer empathy and product ownership."
+            ),
+        },
         "summary_hint": (
             "Technical Product Manager with four years of product management experience "
             "and an enterprise software engineering foundation. Experienced in API "
@@ -324,6 +348,16 @@ VERSIONS = {
             "success is measured by customer rollout, adoption and operational ROI rather than by owning a product roadmap",
         ],
         "headline_hint": "AI DEPLOYMENT STRATEGIST | ENTERPRISE AI, WORKFLOWS & ROLLOUT",
+        "summary_default": {
+            "default": "conditional",
+            "when": (
+                "Include when the titles on the page do not announce deployment "
+                "relevance — usually the case, since both recent titles say Product "
+                "Manager — by connecting enterprise technical consulting, customer "
+                "workflow discovery and AI rollout. Omit when the posting is a near-PM "
+                "role the bullets already match."
+            ),
+        },
         "summary_hint": (
             "Product and deployment strategist with four years of product management "
             "experience and an enterprise technical consulting foundation, taking AI "
@@ -426,8 +460,10 @@ ROUTING = {
         "scale, competing stakeholder incentives, significant engineering trade-offs "
         "and commercial outcomes — most of it from Axial. Never claim company-wide "
         "strategy, P&L, people management, sole roadmap ownership, more PM years than "
-        "~4, or staff/principal scope. A posting asking for 7+ years of PM experience "
-        "is a real gap to name in the strategy brief."
+        "four, or staff/principal scope. A posting asking for 7+ years of PM experience "
+        "is a real gap to name in the evidence map. A Summary is included for a senior "
+        "posting only when it communicates meaningful scope, autonomy or strategic "
+        "responsibility that the bullets do not already make plain."
     ),
 }
 
@@ -520,6 +556,59 @@ WRITING_RULES = {
 }
 
 # ---------------------------------------------------------------------------
+# The professional summary: conditional, omitted by default.
+# ---------------------------------------------------------------------------
+
+SUMMARY_RULES = {
+    "default": (
+        "Omit. A Summary is included only when it gives a clear positioning advantage "
+        "for this specific posting. Never write one because the template has a slot."
+    ),
+    "include_when": [
+        "the role needs a combination of competencies shown across different employers or experiences",
+        "the most relevant qualifications are spread through the resume and a recruiter might not see them at once",
+        "the role needs specialized positioning: AI product management, technical product management, developer tools, infrastructure or platform products",
+        "the current title or employer does not fully communicate relevance to the target role",
+        "it establishes a differentiated identity the recruiter would otherwise have to assemble from several experiences",
+        "the candidate is moving into an adjacent product domain and needs to establish transferable experience",
+        "the combination of traditional product management, applied AI and engineering experience is a real competitive advantage for this position",
+    ],
+    "exclude_when": [
+        "the experience section already establishes a clear, compelling match",
+        "it would repeat accomplishments, skills, employers or technologies already on the page",
+        "it would be mostly generic product management competencies or unsupported personal attributes",
+        "the space would hold a stronger bullet on product ownership, customer discovery, strategic decisions or business impact",
+        "it introduces no differentiated narrative specific to this posting",
+        "it would hurt readability or push the resume past one page",
+    ],
+    "construction": [
+        "Two or three sentences, 40-65 words, no more than four rendered lines",
+        "Establish the identity as a Product Manager first, then the technical or domain specialization",
+        "Connect the most relevant experiences into one narrative tailored to this role",
+        "Emphasize the specific combination that differentiates the candidate from other applicants",
+        "Product ownership, domain expertise and demonstrated capability over lists of technologies",
+        "A number only when it materially strengthens the positioning and does not duplicate a prominent bullet",
+        "Mention the engineering background only when technical depth is a real hiring criterion",
+        "Mention AI expertise only when AI is central to the product mandate — not because the employer is an AI company",
+        "No tentative tenure ('approximately four years', '~4 years', 'about four years'): write 'four years' plainly or leave the number out",
+        "Never inflate seniority, technical expertise, product ownership or experience",
+    ],
+    "final_test": [
+        "Does it tell the recruiter something meaningful they would not get at once from the experience section?",
+        "Does it explain why this particular combination of experiences is valuable for this particular role?",
+        "Is it worth more than one more accomplishment bullet?",
+        "Could it apply to hundreds of other candidates? If so, omit it.",
+    ],
+    "by_version": (
+        "Each version's summary_default gives its starting point: general_pm (and "
+        "growth / marketplace roles) omits by default; ai_pm, technical_pm (including "
+        "developer tools) and deployment_strategist include only under their stated "
+        "condition. Senior postings: see routing.senior. The summary_hint is raw "
+        "material for an included Summary, never text to copy."
+    ),
+}
+
+# ---------------------------------------------------------------------------
 # The playbook as the models see it: one JSON block in the cached prefix.
 # ---------------------------------------------------------------------------
 
@@ -530,6 +619,7 @@ PLAYBOOK = {
     "routing": ROUTING,
     "competency_map": COMPETENCY_MAP,
     "writing_rules": WRITING_RULES,
+    "summary_rules": SUMMARY_RULES,
 }
 
 
@@ -613,6 +703,73 @@ def route(evidence_map: str, job_description: str) -> dict:
         "keyword_scores": fallback["scores"],
         "keyword_version": fallback["version"],
     }
+
+
+_SUMMARY_LINE = re.compile(r"^\W*summary\W*[:=-]\s*\**\s*`?(include|omit)", re.IGNORECASE | re.MULTILINE)
+
+
+def parse_summary(evidence_map: str):
+    """"include", "omit", or None if the evidence map did not decide."""
+    match = _SUMMARY_LINE.search(evidence_map or "")
+    return match.group(1).lower() if match else None
+
+
+def summary_decision(evidence_map: str, version: str) -> dict:
+    """The map's Summary decision, falling back to the version's default.
+
+    A version whose default is "omit" stays omitted when the map is silent;
+    a conditional one is left to the writer's judgement under the rules.
+    """
+    stated = parse_summary(evidence_map)
+    if stated:
+        return {"decision": stated, "source": "evidence_map"}
+    default = VERSIONS[version]["summary_default"]["default"]
+    return {"decision": "omit" if default == "omit" else "writer",
+            "source": "version_default"}
+
+
+def drop_summary(resume_md: str) -> tuple:
+    """Remove a `## Summary` section. Returns (markdown, removed?).
+
+    Python's half of the rule: when the plan says omit, no Summary reaches the
+    page, however the writer read the template.
+    """
+    lines = resume_md.splitlines(keepends=True)
+    out, skipping, removed = [], False, False
+    for line in lines:
+        heading = line.strip()
+        if heading.startswith("## "):
+            skipping = heading[3:].strip().lower() in ("summary", "professional summary", "profile")
+            removed = removed or skipping
+        if not skipping:
+            out.append(line)
+    return "".join(out), removed
+
+
+def summary_words(resume_md: str) -> int:
+    """Words in the Summary section, 0 when there is none."""
+    inside, words = False, 0
+    for line in resume_md.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            inside = stripped[3:].strip().lower() in ("summary", "professional summary", "profile")
+            continue
+        if inside:
+            words += len(re.findall(r"[A-Za-z0-9][A-Za-z0-9%'.,+/-]*", stripped))
+    return words
+
+
+def summary_instructions(decision: dict) -> str:
+    """The per-step line telling the resume writer what to do with the Summary."""
+    if decision["decision"] == "omit":
+        return ("\n\nSUMMARY FOR THIS RUN: OMIT. Write no Summary section at all — "
+                "no heading, no placeholder.")
+    if decision["decision"] == "include":
+        return ("\n\nSUMMARY FOR THIS RUN: INCLUDE, as the evidence map planned it, "
+                "under RESUME PLAYBOOK -> summary_rules -> construction (40-65 words). "
+                "If what you can write fails the final_test, omit it instead.")
+    return ("\n\nSUMMARY FOR THIS RUN: decide under RESUME PLAYBOOK -> summary_rules. "
+            "The default is to omit.")
 
 
 def version_instructions(key: str) -> str:

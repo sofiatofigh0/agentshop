@@ -87,9 +87,12 @@ IDENTITY = {
         "which may appear in a generated resume or cover letter but nowhere else"
     ),
     "experience_length": (
-        "~4 years direct product management experience; ~5+ years total technical "
-        "and product experience including Confluent. Never write '6 years of PM "
-        "experience' and never stretch tenure to match a job description."
+        "Four years of direct product management experience (Axial from October "
+        "2022, then JPMorgan Chase); five-plus years of technical and product "
+        "experience including Confluent. Write 'four years' plainly — never hedged "
+        "('approximately', '~', 'about') — or leave the number out. Never write more "
+        "than four years of PM experience, and never stretch tenure to match a job "
+        "description."
     ),
     "career_narrative": (
         "A product manager who built a technical foundation first and then "
@@ -101,7 +104,7 @@ IDENTITY = {
     "core_identity": {
         "source": "candidate_provided",
         "claims": [
-            "Commercially minded, technically fluent product manager with ~4 years of direct product management experience",
+            "Commercially minded, technically fluent product manager with four years of direct product management experience",
             "Identifies opportunities, defines product strategy, prioritizes competing investments, runs customer research, leads product development and measures customer and business outcomes",
             "Earlier background in software engineering and enterprise technical consulting",
             "Hands-on applied AI product experience: customer-facing generative AI, LLM evaluation, LLM + RAG workflows and multi-agent products",
@@ -122,9 +125,9 @@ IDENTITY = {
             "Worked cross-functionally with data science, sales and UX design teams to interpret customer needs, translate user behavior into actionable insights, and refine machine-learning-driven recommendations",
         ],
         "conflict": (
-            "The resume says 'over three years'; Sofia has since said ~4 years direct "
-            "PM experience. Use Sofia's ~4 years figure — the resume line is the older "
-            "of the two — but never write '6 years'. The 'full-stack product "
+            "The resume says 'over three years'; Sofia has since said four years of "
+            "direct PM experience. Use 'four years' — the resume line is the older of "
+            "the two — and never more. The 'full-stack product "
             "transformations' wording is retired: it is execution language the new "
             "positioning deliberately moves away from."
         ),

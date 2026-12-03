@@ -197,6 +197,30 @@ class Pipeline(unittest.TestCase):
         self.assertIn("resume version: AI Product Manager", self.progress)
         self.assertEqual(package["generation_calls"], 5)   # no extra call for routing
 
+    def test_an_omitted_summary_never_reaches_the_resume(self):
+        """The plan says omit; the writer added one anyway; Python removes it."""
+        fake = Fake()
+        fake.texts["evidence_map"] = "RESUME VERSION: general_pm\nSummary: OMIT — bullets carry it\n" + EVIDENCE
+        fake.texts["resume"] = DRAFT.replace("## Profile", "## Summary")
+        package = self.run_pipeline(fake)
+        self.assertIn("SUMMARY FOR THIS RUN: OMIT", fake.inputs["resume"][0])
+        with open(os.path.join(package["run_dir"], gen.SOURCES_FILE)) as handle:
+            resume = json.load(handle)["resume"]["markdown"]
+        self.assertNotIn("## Summary", resume)
+        self.assertIn("summary: the writer added one against the plan — removed", self.progress)
+        with open(os.path.join(package["run_dir"], "run.json")) as handle:
+            meta = json.load(handle)["summary"]
+        self.assertEqual((meta["decision"], meta["included"]), ("omit", False))
+
+    def test_an_included_summary_is_kept(self):
+        fake = Fake()
+        fake.texts["evidence_map"] = "RESUME VERSION: ai_pm\nSummary: INCLUDE — joins PM and AI\n" + EVIDENCE
+        fake.texts["resume"] = FULL.replace("## Profile", "## Summary")   # at target: no rephrase
+        package = self.run_pipeline(fake)
+        self.assertIn("SUMMARY FOR THIS RUN: INCLUDE", fake.inputs["resume"][0])
+        with open(os.path.join(package["run_dir"], gen.SOURCES_FILE)) as handle:
+            self.assertIn("## Summary", json.load(handle)["resume"]["markdown"])
+
     def test_a_silent_map_falls_back_to_keywords(self):
         fake = Fake()
         package = self.run_pipeline(fake)   # EVIDENCE names no version; "JD text" has no signals

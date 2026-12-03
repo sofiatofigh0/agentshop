@@ -142,6 +142,18 @@ requirement table, and a **Selected experience** plan: per employer, which
 project each bullet is about, the angle to take for this posting, and the one
 metric to use, plus what was deliberately left out.
 
+**The professional summary is conditional and omitted by default.** The map
+also decides, in one line, `Summary: OMIT` or `Summary: INCLUDE` with the
+reason, under `SUMMARY_RULES` in `resume_versions.py`: include only when the
+Summary says something the experience section does not, specific to this role,
+worth more than another bullet, and not true of hundreds of other candidates.
+Each version has its own default — General PM (and growth or marketplace roles)
+omits; AI, Technical/Platform (including developer tools) and Deployment
+Strategist include only under a stated condition. An included Summary is two or
+three sentences, 40–65 words, Product Manager identity first, with no hedged
+tenure. When the plan says omit, Python removes any Summary the writer adds
+anyway; an included one over 65 words is flagged in the progress log.
+
 **What Python does with it.** `resume_versions.route()` reads the choice back
 and names it to the resume and cover letter writers, so both
 position the candidate the same way. If the map did not state a version

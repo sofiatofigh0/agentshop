@@ -45,18 +45,19 @@ CANDIDATE_PROFILE = {
     # Tenure. Never inflate to satisfy a job description.
     # -----------------------------------------------------------------------
     "experience_length": {
-        "direct_pm": "approximately 4 years of direct product management experience",
+        "direct_pm": "four years of direct product management experience",
         "total_technical_and_product": (
-            "approximately 5+ years total technical and product experience when "
-            "Confluent is relevant to the role"
+            "five-plus years of technical and product experience when Confluent is "
+            "relevant to the role"
         ),
         "approved_phrasing": (
-            "Product leader with ~4 years of PM experience and an earlier technical "
+            "Product Manager with four years of experience and an earlier technical "
             "consulting engineering foundation."
         ),
         "never_write": (
-            "Do not write '6 years of product management experience', and do not "
-            "stretch tenure to match a job description's stated minimum."
+            "Do not hedge tenure ('approximately four years', '~4 years'): state it "
+            "plainly or omit it. Do not write more than four years of PM experience, "
+            "and do not stretch tenure to match a job description's stated minimum."
         ),
     },
 
@@ -120,7 +121,7 @@ CANDIDATE_PROFILE = {
         ],
         "senior_roles": (
             "Senior PM roles are in scope, but be selective where a posting requires "
-            "seven or more years of direct PM experience: she has ~4."
+            "seven or more years of direct PM experience: she has four."
         ),
         "not_targeting": [
             "Pure project management",

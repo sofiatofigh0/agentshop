@@ -382,6 +382,19 @@ Two or three lines: why this version, the runner-up and why it lost, and which
 of the version's sub_tailoring entries applies (or "none"). If the posting is
 senior, say which portfolio-level evidence must be prominent.
 
+Then exactly one line deciding the professional summary, under the RESUME
+PLAYBOOK's summary_rules and the chosen version's summary_default:
+
+Summary: OMIT — <which exclude_when reason applies>
+or
+Summary: INCLUDE — <the differentiated narrative it adds that the bullets do
+not, and which experiences it connects>
+
+The default is OMIT. Choose INCLUDE only when it passes every final_test
+question: something the experience section does not already say, specific to
+this role, worth more than one more bullet, and not true of hundreds of other
+candidates.
+
 ## Requirements
 A markdown table with one row per important requirement, strongest first:
 
@@ -500,13 +513,19 @@ first sentence uses the title line's title, verbatim>
 - <six to ten short skill phrases, most relevant first>
 
 The Summary:
-- It is optional. Include it when it sharpens the version's identity for this
-  posting — a career-shifting identity such as AI PM, or a posting that leans on
-  a domain the bullets alone do not make obvious. Leave it out when the
-  experience bullets already establish the right identity and the space buys a
-  stronger bullet. When included, keep it to two or three lines, adapt the
-  version's summary_hint rather than copying it, and never use the banned
-  phrases.
+- It is conditional, and omitted by default. Follow the evidence map's
+  "Summary:" decision and the SUMMARY FOR THIS RUN line below. When it says
+  OMIT, write no Summary section at all — no heading, no placeholder.
+- When it is included, follow RESUME PLAYBOOK -> summary_rules -> construction:
+  two or three sentences, 40-65 words, at most four rendered lines; Product
+  Manager identity first, then the specialization; the specific combination
+  that differentiates this candidate for this role; ownership and domain over
+  technology lists; a number only when it adds positioning a bullet does not;
+  engineering background only when technical depth is a hiring criterion; AI
+  only when AI is central to the product mandate; no hedged tenure — "four
+  years", never "approximately four years" or "~4 years", or no number at all.
+- If the Summary you can write is generic, repeats the bullets, or is less
+  persuasive than another bullet would be, leave the whole section out.
 
 The title line:
 - It is the posting's own job title, word for word — the role-specific
@@ -535,8 +554,8 @@ Rules for that structure:
   Write every URL as plain text (sofia-tofigh.netlify.app), never as a
   markdown link: a parser stores the text it can read, not the link behind a
   label.
-- Use exactly the section headings shown — Summary, Work Experience, Education,
-  Projects, Skills. A parser files each section by its heading; one it does
+- Use exactly the section headings shown — Summary (only when included), Work
+  Experience, Education, Projects, Skills. A parser files each section by its heading; one it does
   not recognise lands in a field nobody searches.
 - No icons, emoji, symbols or decorative characters anywhere — no phone or
   envelope glyphs, stars, checkmarks or arrows. To a parser they are noise,
@@ -869,6 +888,23 @@ def generate_application_package(
     # back to a plain keyword score if the map did not state one cleanly.
     routing = resume_versions.route(evidence_map, job_description)
     version_block = resume_versions.version_instructions(routing["version"])
+    summary = resume_versions.summary_decision(evidence_map, routing["version"])
+    summary_block = resume_versions.summary_instructions(summary)
+    progress(f"summary: {summary['decision']}"
+             + (" (evidence map)" if summary["source"] == "evidence_map"
+                else " (the evidence map did not decide — version default)"))
+
+    def enforce_summary(text: str) -> str:
+        """Python's half of the rule: an omitted Summary never reaches the page,
+        and an included one that runs long is flagged."""
+        if summary["decision"] == "omit":
+            text, removed = resume_versions.drop_summary(text)
+            if removed:
+                progress("summary: the writer added one against the plan — removed")
+        words = resume_versions.summary_words(text)
+        if words > 65:
+            progress(f"summary: {words} words, over the 65-word limit — worth trimming")
+        return text
     progress(f"resume version: {routing['label']}"
              + ("" if routing["source"] == "evidence_map"
                 else " (the evidence map named none — chosen by keyword fallback)"))
@@ -878,8 +914,10 @@ def generate_application_package(
     # same time rather than one after another — the same calls, the same cost,
     # roughly the time of one.
     def resume_chain():
-        draft = run(write_resume(context, evidence_map, guidance + version_block + keyword_block),
+        draft = run(write_resume(context, evidence_map,
+                                 guidance + version_block + summary_block + keyword_block),
                     "resume")
+        draft = enforce_summary(draft)
         pass_info = None
 
         # One more call, only when it can honestly buy something: the draft
@@ -903,7 +941,7 @@ def generate_application_package(
                              "after": rescored["score"], "kept": kept,
                              "terms": [k["term"] for k in offered]}
                 if kept:
-                    draft = reworded
+                    draft = enforce_summary(reworded)
                 progress(f"ATS: resume now {rescored['score'] if kept else scored['score']}/100")
 
         progress("resume written.")
@@ -976,6 +1014,7 @@ def generate_application_package(
         "research_performed": bool(research),
         "written_as_stretch": bool(stretch),
         "resume_version": routing,
+        "summary": {**summary, "included": resume_versions.summary_words(resume) > 0},
         "ats": ats_scores,
         "generation_usd": spend.dollars(),
     })

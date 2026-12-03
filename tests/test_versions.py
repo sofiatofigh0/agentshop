@@ -129,5 +129,70 @@ class Route(unittest.TestCase):
         self.assertIn(rv.VERSIONS["ai_pm"]["recruiter_takeaway"], text)
 
 
+WITH_SUMMARY = """# Jane Example
+**AI Product Manager**
+New York · jane@example.com
+
+## Summary
+Product Manager who pairs marketplace ownership with applied AI evaluation work.
+
+## Work Experience
+### AI Product Manager — Acme | March 2024 - Present
+- **Eval framework** — Defined the quality bar.
+
+## Skills
+- SQL
+"""
+
+
+class Summary(unittest.TestCase):
+    def test_omitted_by_default_and_every_version_says_when(self):
+        self.assertIn("Omit", rv.SUMMARY_RULES["default"])
+        self.assertEqual(rv.VERSIONS["general_pm"]["summary_default"]["default"], "omit")
+        for key in ("ai_pm", "technical_pm", "deployment_strategist"):
+            self.assertEqual(rv.VERSIONS[key]["summary_default"]["default"], "conditional", key)
+        for key, version in rv.VERSIONS.items():
+            self.assertTrue(version["summary_default"]["when"], key)
+
+    def test_the_rules_carry_the_brief_s_limits(self):
+        construction = " ".join(rv.SUMMARY_RULES["construction"])
+        self.assertIn("40-65 words", construction)
+        self.assertIn("no more than four rendered lines", construction)
+        self.assertIn("Product Manager first", construction)
+        self.assertIn("'approximately four years'", construction)
+        self.assertEqual(len(rv.SUMMARY_RULES["final_test"]), 4)
+        self.assertIn("summary_rules", rv.PLAYBOOK)
+
+    def test_the_map_s_decision_is_read(self):
+        self.assertEqual(rv.parse_summary("Summary: OMIT — the bullets carry it"), "omit")
+        self.assertEqual(rv.parse_summary("- **Summary:** INCLUDE — connects AI and PM"), "include")
+        self.assertIsNone(rv.parse_summary("## Selected experience\n- no decision here"))
+
+    def test_a_silent_map_falls_back_to_the_version_default(self):
+        self.assertEqual(rv.summary_decision("", "general_pm"),
+                         {"decision": "omit", "source": "version_default"})
+        self.assertEqual(rv.summary_decision("", "ai_pm")["decision"], "writer")
+        self.assertEqual(rv.summary_decision("Summary: INCLUDE — x", "general_pm"),
+                         {"decision": "include", "source": "evidence_map"})
+
+    def test_drop_summary_removes_only_that_section(self):
+        dropped, removed = rv.drop_summary(WITH_SUMMARY)
+        self.assertTrue(removed)
+        self.assertNotIn("## Summary", dropped)
+        self.assertNotIn("marketplace ownership", dropped)
+        for kept in ("# Jane Example", "**AI Product Manager**", "## Work Experience",
+                     "Defined the quality bar", "## Skills"):
+            self.assertIn(kept, dropped)
+        self.assertEqual(rv.drop_summary(dropped), (dropped, False))
+
+    def test_summary_words(self):
+        self.assertEqual(rv.summary_words(WITH_SUMMARY), 11)
+        self.assertEqual(rv.summary_words(rv.drop_summary(WITH_SUMMARY)[0]), 0)
+
+    def test_omit_tells_the_writer_plainly(self):
+        self.assertIn("OMIT", rv.summary_instructions({"decision": "omit"}))
+        self.assertIn("40-65 words", rv.summary_instructions({"decision": "include"}))
+
+
 if __name__ == "__main__":
     unittest.main()

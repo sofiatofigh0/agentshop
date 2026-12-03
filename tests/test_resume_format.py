@@ -93,8 +93,10 @@ class AtsRules(unittest.TestCase):
         self.assertIn('"Director of Product, Payments" becomes "Senior Product Manager, Payments"',
                       RESUME)
 
-    def test_the_summary_is_optional_and_repeats_the_title_when_present(self):
-        self.assertIn("It is optional", RESUME)
+    def test_the_summary_is_conditional_and_repeats_the_title_when_present(self):
+        self.assertIn("It is conditional, and omitted by default", RESUME)
+        self.assertIn("40-65 words", RESUME)
+        self.assertIn('never "approximately four years"', RESUME)
         self.assertIn("When there is a Summary, its first sentence repeats the same title", RESUME)
 
     def test_sections_follow_the_brief_s_order(self):
