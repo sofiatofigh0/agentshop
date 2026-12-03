@@ -470,9 +470,8 @@ const $ = s => document.querySelector(s);
 let started = 0, timer = null;
 
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-// The resume comes two ways from one text: the single-column PDF to upload,
-// and the two-column design, for people rather than parsers. The factuality
-// review label stays so runs from before it was removed still read cleanly.
+// New runs write the resume, cover letter and evidence map. The other labels
+// stay so runs from before those documents were dropped still read cleanly.
 const LABELS = {
   "tailored_resume.pdf":"Resume (upload this)",
   "resume_designed.pdf":"Resume (designed, for people)",
@@ -753,8 +752,7 @@ async function poll(id) {
         <div class="atsrow">${atsChip(s.ats.resume, s.ats.target)} <span class="muted">resume</span>
         ${s.ats.cover_letter != null ? "&nbsp;" + atsChip(s.ats.cover_letter, s.ats.target) + ' <span class="muted">cover letter</span>' : ""}</div>
         <p class="muted" style="margin:8px 0 0">The weighted share of the posting's own terms each document
-        uses, scored the way a screening system scores it. Which terms matched, which were left out and
-        why, and the formatting checks are in the ATS report below.</p></div>`
+        uses, scored the way a screening system scores it. Editing a document re-scores it.</p></div>`
     : "";
   const cost = s.cost_usd != null
     ? `<span class="muted">&middot; this run cost about $${s.cost_usd.toFixed(2)}</span>` : "";

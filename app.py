@@ -35,7 +35,7 @@ import lessons
 
 from application_generator import (
     ATS_FILE, OUTPUT_DIR, SOURCES_FILE, generate_application_package, render_document,
-    render_resume_companions, write_ats_report,
+    score_documents,
 )
 
 app = Flask(__name__, static_folder=None)
@@ -269,20 +269,7 @@ def write_document(folder: str, key: str):
         return jsonify({"error": f"Could not render that text: {exc}"}), 400
     os.replace(draft, final)
 
-    # A resume is two files from one text: the upload PDF just written, and the
-    # designed copy beside it. That copy is rebuilt now so it does not go on
-    # describing the resume as it was before this edit. The save above has
-    # already succeeded, so a failure here is reported, not raised.
     warning = None
-    if entry["style"] == "resume":
-        try:
-            problems = render_resume_companions(markdown_text, run_dir, pt)["problems"]
-        except Exception as exc:
-            problems = [f"the designed copy could not be rebuilt "
-                        f"({type(exc).__name__})."]
-        if problems:
-            warning = ("Saved, but " + " ".join(problems)
-                       + " It still shows the previous text.")
 
     before = entry["markdown"]
     entry["markdown"] = markdown_text
@@ -294,8 +281,8 @@ def write_document(folder: str, key: str):
 
     # An edited resume or letter is re-scored against the posting's keywords
     # on the spot — plain Python, no model call — so the score the candidate
-    # sees is the score of the text they just saved, and the ATS report it
-    # links says the same thing. The save has already succeeded by this point,
+    # sees is the score of the text they just saved. The save has already
+    # succeeded by this point,
     # so a failure here is reported as a missing score rather than as a failed
     # edit: telling the candidate their edit did not save, when it did, is the
     # worse error.
@@ -319,12 +306,10 @@ def write_document(folder: str, key: str):
 
 
 def _rescore(run_dir: str, key: str, sources: dict, meta: dict):
-    """Re-score the edited application and rebuild its ATS report.
+    """Re-score the edited application from the text now on disk.
 
     Returns this document's new score, or None when the run has no keywords or
-    the edited document is not one a screener reads. Both documents are scored
-    and the report is written again from the text now on disk, so the score in
-    the history and the report behind it can never disagree.
+    the edited document is not one a screener reads.
     """
     if key not in ("resume", "cover_letter"):
         return None
@@ -339,7 +324,7 @@ def _rescore(run_dir: str, key: str, sources: dict, meta: dict):
     def markdown(name):
         return (sources.get(name) or {}).get("markdown", "")
 
-    scores = write_ats_report(run_dir, data, markdown("resume"), markdown("cover_letter"))
+    scores = score_documents(run_dir, data, markdown("resume"), markdown("cover_letter"))
 
     meta.setdefault("ats", {})["target"] = data.get("target", ats.target_score())
     meta["ats"]["resume"] = scores["resume"]

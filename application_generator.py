@@ -9,12 +9,15 @@ model in a fixed order and writes files to fixed paths:
     + version choice
     + ATS keywords
                   ->  cover letter
-                  ->  application strategy
-                  ->  ATS report (plain Python, no model)
+                  ->  ATS score (plain Python, no model; ats.json, no PDF)
 
-The three branches after the evidence map depend on nothing but the map, so
+The two branches after the evidence map depend on nothing but the map, so
 they run concurrently. That is a wall-clock change only: same calls, same
 prompts, same cost.
+
+Three files are written: the resume, the cover letter, and the evidence map,
+which is the candidate's own briefing — version choice, bullet plan, gaps and
+the claims to check before sending.
 
 The evidence map comes first on purpose. Asking for a resume directly produces
 keyword stuffing; asking first "which requirement does each experience actually
@@ -25,7 +28,7 @@ The same call chooses which of the four resume versions in resume_versions.py
 fits the posting (General PM, AI PM, Technical / Platform PM, Deployment
 Strategist) and plans the bullets: which projects, in what order, with which
 angle and metric. Python reads the choice back and names it to every writer, so
-the resume, cover letter and strategy all position the candidate the same way.
+the resume and cover letter position the candidate the same way.
 It costs no extra call: the map was already reading the posting against the bank.
 
 The ATS pass runs the other way round from the tools it borrows the idea from.
@@ -79,13 +82,9 @@ SOURCES_FILE = "sources.json"
 # The posting's keywords and each document's score, kept beside the PDFs so an
 # edit can be re-scored without another model call.
 ATS_FILE = "ats.json"
-ATS_REPORT = "ats_report.pdf"
 
-# The resume is one markdown source rendered two ways (see documents.py).
-# tailored_resume.pdf is the single-column upload copy and the one sources.json
-# names; the designed copy is always rebuilt from the same text beside it.
+# The resume, as the single-column copy uploaded to applicant tracking systems.
 RESUME_PDF = "tailored_resume.pdf"
-RESUME_DESIGNED = "resume_designed.pdf"
 
 
 def _generation_facts() -> str:
@@ -96,8 +95,8 @@ def _generation_facts() -> str:
     - `possible_metric_to_validate` blocks. Previously they were sent with an
       instruction not to use them. Not sending them at all is strictly better:
       the model cannot misuse a number it never saw.
-    - `interview_stories`. Only the strategy document needs them, so they ride
-      on that one call's user message instead of every system prompt.
+    - `interview_stories`. They are interview preparation, not resume
+      material, and no generation step reads them.
     """
     bank = copy.deepcopy(EXPERIENCE_BANK)
     for role in bank["roles"]:
@@ -106,12 +105,11 @@ def _generation_facts() -> str:
             project.pop("possible_metric_to_validate", None)
     for project in bank["personal_projects"]:
         project.pop("possible_metric_to_validate", None)
-    STORIES.extend(bank.pop("interview_stories", []))
+    bank.pop("interview_stories", None)
     BANK_FOR_MATCHING.update(bank)
     return json.dumps(bank, indent=2)
 
 
-STORIES: list = []
 BANK_FOR_MATCHING: dict = {}
 FACTS = _generation_facts()
 PROFILE = json.dumps(CANDIDATE_PROFILE, indent=2)
@@ -213,7 +211,7 @@ Three hard limits, because a stretch is exactly where applications start lying:
 - Never mention that this is a stretch. No apologising, no flagging thin
   experience, no "while I have not directly...". The documents an employer
   receives make the positive case and stop; the honest accounting of what is
-  missing belongs in the evidence map and the strategy brief, which the
+  missing belongs in the evidence map, which the
   employer never sees.
 """
 
@@ -270,7 +268,7 @@ def _system(context: str = "", instructions: str = "") -> list:
 
 # A cache entry lives five minutes from the START of the request that wrote
 # it, and the evidence map is that request. If the map itself runs close to
-# five minutes, the entry is gone by the time the three documents start —
+# five minutes, the entry is gone by the time the two documents start —
 # and they start together, so each one would re-write the whole prefix. Past
 # this many seconds, one cheap refresh goes first and they read what it wrote.
 PREFIX_REFRESH_AFTER = 240
@@ -404,6 +402,12 @@ The two or three rows to build the whole application around.
 
 ## Real gaps
 What genuinely isn't there.
+
+## Claims to check before sending
+Three to six lines naming the specific claims in the Selected experience plan
+that rest on approximations, attribution caveats ("contributing to"),
+estimates or rollout targets, so the candidate can confirm each before
+submitting. Write "None." if there are none.
 """
 
 # Added to the evidence map only on a stretch run. The table above stays
@@ -446,8 +450,7 @@ version's identity, emphasis and deprioritize lists.
 Emit EXACTLY this structure, in this order. It is set in one column as the copy
 uploaded to applicant tracking systems — a screening system reads the page as
 one stream of text and files each section by its heading, so the headings and
-the first three lines matter. The same text is also set as a two-column
-designed copy for people.
+the first three lines matter.
 
 # <full name>
 **<the posting's exact job title — see "The title line" below>**
@@ -554,8 +557,7 @@ Rules for that structure:
   only the year; never invent a month.
 - Skills come from the chosen version's skills list, filtered to what this
   posting rewards and the bank supports. Keep Summary, Skills and Education
-  short: the designed copy sets them in a narrow column that must not outrun
-  the one beside it.
+  short: the page belongs to the experience bullets.
 - Omit Projects entirely if nothing there answers a requirement or the
   version says to omit it.
 - No other top-level sections.
@@ -563,8 +565,8 @@ Rules for that structure:
 This is a document the candidate submits to an employer. It must contain ONLY
 the resume. Never add a section assessing fit, listing gaps, weaknesses,
 caveats, "honest notes", the version name, or anything else addressed to the
-candidate rather than the employer — the gaps belong in the evidence map and
-the strategy document, which the employer never sees. End after the last
+candidate rather than the employer — the gaps belong in the evidence map,
+which the employer never sees. End after the last
 resume section.
 """
 
@@ -674,59 +676,6 @@ def write_cover_letter(context: str, evidence_map: str, guidance: str = "") -> t
 
 
 # --------------------------------------------------------------------------
-# Step 4: application strategy
-# --------------------------------------------------------------------------
-
-STRATEGY_PROMPT = """You brief candidates before they apply.
-
-Write a strategy document in markdown with exactly these sections, in order:
-
-## Recommendation
-## Why
-## Resume version and tailoring decisions
-## Top 5 reasons this candidate fits
-## Top 3 gaps or risks
-## What to emphasize in the application
-## Three experiences to emphasize in interviews
-## Likely interview questions
-## What NOT to emphasize
-## Company-specific notes from research
-## Claims to check before sending
-
-Under "Resume version and tailoring decisions", name the version the evidence
-map chose and why in one line, then the major tailoring decisions — what leads
-under each employer, what was deliberately left out, which metric was chosen
-where. Under "Claims to check before sending", list the specific claims in the
-plan that rest on approximations, attribution caveats ("contributing to"),
-estimates or targets, so the candidate can confirm each before submitting —
-three to six lines, or "None." if there are none.
-
-Under "Likely interview questions", give six, each on its own line, naming the
-specific experience from the bank that should answer it. Under "Company-
-specific notes from research", write "No research was gathered." if none was —
-and where research is included, mark it as unverified and worth confirming,
-since this document is the candidate's own briefing rather than something the
-employer sees.
-
-Write it as a brief, not an essay: bullets of one or two lines under every
-section after "Why", and about 700 words in all. It is read the night before
-an interview, where a short page gets used and a long one gets skimmed.
-
-Be direct about the gaps. A brief that only flatters is useless.
-"""
-
-
-def write_strategy(context: str, evidence_map: str, recommendation: str,
-                   reasoning: str, guidance: str = "") -> tuple:
-    user = (
-        f"EVIDENCE MAP:\n{evidence_map}\n\n"
-        f"THE AGENT'S VERDICT: {recommendation}\nITS REASONING: {reasoning}\n\n"
-        f"PREPARED INTERVIEW STORIES:\n{json.dumps(STORIES, indent=2)}"
-    )
-    return _call("strategy", STRATEGY_PROMPT + guidance, user, context)
-
-
-# --------------------------------------------------------------------------
 # The pipeline
 # --------------------------------------------------------------------------
 
@@ -746,47 +695,6 @@ def slugify(company: str, role: str) -> str:
     return f"{datetime.now():%Y-%m-%d}-{slug or 'application'}"
 
 
-def _atomic(path: str, render) -> None:
-    """Render to a scratch file and move it into place only once it exists, so
-    a render that fails leaves the previous file intact."""
-    draft = path + ".rendering"
-    try:
-        render(draft)
-        os.replace(draft, path)
-    finally:
-        if os.path.exists(draft):
-            os.remove(draft)
-
-
-def render_resume_companions(markdown_text: str, run_dir: str, pt: float = None) -> dict:
-    """Write the two-column designed copy of a resume.
-
-    Called wherever the upload PDF is rendered — at generation and after every
-    edit — so the two copies can never describe different resumes.
-
-    It is not allowed to fail the caller. At generation this runs after every
-    model call has been paid for, and an extra copy that cannot be written must
-    not throw away the run — the upload PDF, the letter and the reports still
-    land. Whatever went wrong is returned instead.
-
-    Returns {"written": [file, ...], "problems": [line, ...],
-    "designed_pages": n or None, "designed_pt": pt or None}.
-    """
-    result = {"written": [], "problems": [], "designed_pages": None, "designed_pt": None}
-
-    def designed(draft):
-        result["designed_pages"], result["designed_pt"] = fit_pdf(
-            markdown_text, draft, "resume_designed")
-
-    try:
-        _atomic(os.path.join(run_dir, RESUME_DESIGNED), designed)
-        result["written"].append(RESUME_DESIGNED)
-    except Exception as exc:
-        result["problems"].append(
-            f"{RESUME_DESIGNED} could not be written ({type(exc).__name__}: {exc}).")
-    return result
-
-
 def render_document(markdown_text: str, path: str, style: str) -> tuple:
     """Render one document to its final PDF. Returns (pages, body_pt).
 
@@ -800,14 +708,14 @@ def render_document(markdown_text: str, path: str, style: str) -> tuple:
     return page_count(path), None
 
 
-def write_ats_report(run_dir: str, data: dict, resume_md: str, letter_md: str) -> dict:
-    """Score both documents, write ats_report.pdf and ats.json, return the scores.
+def score_documents(run_dir: str, data: dict, resume_md: str, letter_md: str) -> dict:
+    """Score both documents against the posting, write ats.json, return the scores.
 
-    Every input is already on disk and nothing here calls a model, so this runs
-    again after an edit — which is the only way the score the UI shows and the
-    report it links can stay the same story. `data` is the ats.json payload:
-    the posting's title, its keywords, the target, and what the rephrasing pass
-    did, all of which belong to the run rather than to one document.
+    Plain Python, no model, so it runs again after every edit and the score the
+    UI shows is always the score of the text on disk. `data` is the ats.json
+    payload: the posting's title, its keywords, the target, and what the
+    rephrasing pass did, all of which belong to the run rather than to one
+    document. No report PDF is written; the score is shown in the UI.
     """
     keywords = data.get("keywords") or []
     scores = {"resume": None, "cover_letter": None, "target": data.get("target")}
@@ -815,26 +723,13 @@ def write_ats_report(run_dir: str, data: dict, resume_md: str, letter_md: str) -
     if keywords:
         resume_scored = ats.score(keywords, resume_md)
         letter_scored = ats.score(keywords, letter_md) if letter_md else None
-        candidates, real_gaps = ats.bank_supported(resume_scored["missing"], BANK_PROSE)
-        report = ats.report(
-            data, resume_scored, letter_scored, data.get("target"),
-            candidates, real_gaps, ats.format_checks(resume_md),
-            ats.title_match(data.get("title", ""), resume_md),
-            ats.pdf_text_check(os.path.join(run_dir, RESUME_PDF), resume_scored["matched"]),
-            data.get("rephrasing_pass"),
-            order=ats.reading_order(os.path.join(run_dir, RESUME_PDF), resume_md),
-            designed=(ats.reading_order(os.path.join(run_dir, RESUME_DESIGNED), resume_md)
-                      if os.path.isfile(os.path.join(run_dir, RESUME_DESIGNED)) else None),
-        )
         scores["resume"] = resume_scored["score"]
         scores["cover_letter"] = letter_scored["score"] if letter_scored else None
         data = dict(data, resume=ats.summary(resume_scored),
                     cover_letter=ats.summary(letter_scored) if letter_scored else None)
     else:
-        report = ats.report(data, None, None, data.get("target"), [], [], [], {}, {})
         data = dict(data, resume=None, cover_letter=None)
 
-    write_pdf(report, os.path.join(run_dir, ATS_REPORT), "report")
     _write_json(os.path.join(run_dir, ATS_FILE), data)
     return scores
 
@@ -959,9 +854,9 @@ def generate_application_package(
                 else " (the evidence map named none — chosen by keyword fallback)"))
 
     # The evidence map is the only step the rest depends on. After it, the
-    # resume chain, the cover letter and the strategy share no inputs, so they
-    # run at the same time rather than one after another — the same calls, the
-    # same cost, roughly the time of three.
+    # resume chain and the cover letter share no inputs, so they run at the
+    # same time rather than one after another — the same calls, the same cost,
+    # roughly the time of one.
     def resume_chain():
         draft = run(write_resume(context, evidence_map, guidance + version_block + keyword_block),
                     "resume")
@@ -1001,30 +896,21 @@ def generate_application_package(
         progress("cover letter written.")
         return text
 
-    def strategy_step():
-        text = run(write_strategy(context, evidence_map, recommendation, reasoning,
-                                  version_block), "strategy")
-        progress("application strategy written.")
-        return text
-
     # These lines arrive interleaved, so each one names its own document.
-    progress("writing resume, cover letter and strategy...")
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    progress("writing resume and cover letter...")
+    with ThreadPoolExecutor(max_workers=2) as pool:
         pending_resume = pool.submit(resume_chain)
         pending_letter = pool.submit(cover_letter_step)
-        pending_strategy = pool.submit(strategy_step)
         resume, pass_info = pending_resume.result()
         cover_letter = pending_letter.result()
-        strategy = pending_strategy.result()
 
     # The model writes markdown; documents.py decides how each one looks. The
-    # two documents an employer receives get document typography; the internal
-    # working files get a denser report layout.
+    # two documents an employer receives get document typography; the evidence
+    # map, the candidate's own briefing, gets a denser report layout.
     outputs = [
         ("resume", RESUME_PDF, resume, "resume"),
         ("cover_letter", "cover_letter.pdf", cover_letter, "letter"),
         ("evidence_map", "evidence_map.pdf", evidence_map, "report"),
-        ("strategy", "application_strategy.pdf", strategy, "report"),
     ]
     files = {}
     for key, name, body, style in outputs:
@@ -1037,24 +923,14 @@ def generate_application_package(
                 progress(f"{name}: {pages} pages even at {pt}pt — too much content to fit")
             else:
                 progress(f"{name}: fitted to one page at {pt}pt")
-        if style == "resume":
-            extra = render_resume_companions(body, run_dir, pt)
-            if RESUME_DESIGNED in extra["written"]:
-                files["resume_designed"] = os.path.join(run_dir, RESUME_DESIGNED)
-                progress(f"{RESUME_DESIGNED}: {extra['designed_pages']} page(s) "
-                         f"at {extra['designed_pt']}pt")
-            for problem in extra["problems"]:
-                progress(problem)
         files[key] = path
 
-    # The ATS report: scores on the final text, the checks a parser cares
-    # about, and whether the finished PDF still reads. Plain Python, no model,
-    # which is what lets an edit rebuild the whole thing later.
-    ats_scores = write_ats_report(run_dir, {
+    # The score on the final text. Plain Python, no model, which is what lets
+    # an edit re-score later.
+    ats_scores = score_documents(run_dir, {
         "title": extracted["title"], "keywords": keywords, "target": target,
         "rephrasing_pass": pass_info,
     }, resume, cover_letter)
-    files["ats_report"] = os.path.join(run_dir, ATS_REPORT)
     if ats_scores["resume"] is not None:
         progress(f"ATS: resume {ats_scores['resume']}/100, "
                  f"cover letter {ats_scores['cover_letter']}/100 (target {target})")
@@ -1062,7 +938,7 @@ def generate_application_package(
     # The markdown behind each PDF, so it can be edited and re-rendered later.
     # `file` and `style` live here too: an edit then names a document by key and
     # the server looks up where it goes, rather than taking a path from a caller.
-    # The ATS report is not here: it is derived, and re-derived on every edit.
+    # The ATS score is not here: it is derived, and re-derived on every edit.
     _write_json(os.path.join(run_dir, SOURCES_FILE),
                 {key: {"file": name, "style": style, "markdown": body}
                  for key, name, body, style in outputs})

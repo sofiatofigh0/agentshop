@@ -38,7 +38,7 @@ tools.py                  the search_web tool: schema + implementation
 candidate_profile.py      what Sofia wants — preferences, goals, constraints
 experience_bank.py        what Sofia has done — the factual source of truth
 resume_versions.py        how that evidence is positioned: four resume versions, routing
-application_generator.py  deterministic resume / letter / strategy pipeline
+application_generator.py  deterministic resume / letter pipeline
 ats.py                    keyword extraction and scoring, the way a screener does it
 models.py                 which model runs each step, at what effort, at what price
 lessons.py                what the candidate's own edits teach later runs
@@ -79,8 +79,8 @@ send the job description + tool definitions
 evidence map  -> resume draft -> [rephrasing pass]
 + version choice
 + ATS keywords
-              -> cover letter -> application strategy
-              -> ATS report (plain Python, no model)
+              -> cover letter
+              -> ATS score (plain Python, no model)
 ```
 
 The evidence map comes first deliberately. Asking for a resume directly produces
@@ -143,14 +143,15 @@ project each bullet is about, the angle to take for this posting, and the one
 metric to use, plus what was deliberately left out.
 
 **What Python does with it.** `resume_versions.route()` reads the choice back
-and names it to the resume, cover letter and strategy writers, so all three
+and names it to the resume and cover letter writers, so both
 position the candidate the same way. If the map did not state a version
 cleanly, a plain keyword count picks one so the run never stalls; either way,
 the choice and where it came from land in `run.json`. No extra model call.
 
-**What the candidate gets back.** The resume itself, plus — in the strategy
-brief, never in the resume — the version chosen and why, the tailoring
-decisions, the gaps, and the specific claims to check before sending
+**What the candidate gets back.** Three files: the resume, the cover letter,
+and the evidence map. The evidence map is the candidate's own briefing — never
+sent to an employer — with the version chosen and why, the bullet plan and what
+was left out, the gaps, and the specific claims to check before sending
 (approximations, "contributing to" attributions, estimates and targets).
 
 The bank behind it carries more than achievements: who originated each
@@ -226,14 +227,8 @@ How it works, in order:
    not add a bullet, a skill, or a claim; a term the bank never mentions is a
    gap, and no call is spent on it. The reworded draft is kept only if it
    scores higher.
-5. **Report.** `ats_report.pdf` gives the score per document and per category,
-   how many of the posting's terms appear in its own words, what matched, what
-   was said in a different form, what the bank mentions but the resume does
-   not yet use, and what is not in the bank at all (the real gaps, marked *do
-   not add*). Then whether the title line carries the posting's title word for
-   word and the Summary repeats it; the parser-facing checks — standard
-   headings, one date format, no icons, a contact line; and whether each copy
-   reads back in order when a parser extracts it.
+5. **Record.** The scores and what matched go to `ats.json` beside the PDFs
+   and show in the UI as a score per document. No report PDF is written.
 
 The score is a proxy for one filter, not a measure of quality. It is shown
 beside the verdict so a low number can be understood, not so it can be chased.
@@ -254,9 +249,9 @@ before anything changed. Here is what was adopted and what was not.
 | Two columns get scrambled | Measured, not assumed: this project's own two-column PDF reads back with Education ahead of Experience, and with each row fusing a line from the sidebar to a line from the main column. The upload copy is now one column, and `tests/test_documents.py` keeps both results as a regression guard. |
 | Match the exact job title | The title line is the posting's own title, word for word, or its core when the full title will not fit. The Summary's first sentence repeats it. It never overstates seniority: a "Director of Product" posting gets "Senior Product Manager". |
 | Exact words, not synonyms | Scoring now counts only the posting's own term. A resume that says it another way is shown the exact rewording, and those rewordings go to the rephrasing pass first. |
-| Standard headings | Summary (optional), Work Experience, Education, Projects, Skills — in that order. The report flags any heading a parser would have to guess at. |
+| Standard headings | Summary (optional), Work Experience, Education, Projects, Skills — in that order. `ats.format_checks()` flags any heading a parser would have to guess at. |
 | Contact details in the body | They always were: nothing uses the page margins. |
-| One date format | The bank already used Month Year throughout. The prompt now says why it must stay that way, and the report checks every role. |
+| One date format | The bank already used Month Year throughout. The prompt now says why it must stay that way, and `ats.format_checks()` checks every role. |
 | No icons | Checked by Unicode category; ordinary punctuation passes. |
 
 **Not adopted:**
@@ -264,7 +259,7 @@ before anything changed. Here is what was adopted and what was not.
 - **A 25–35 keyword "sweet spot."** No mechanism is given, and the right number
   depends on the posting — a thin one might have twelve real terms. A floor
   would push the writer to pad, which the no-forcing rule exists to prevent.
-  The report shows "posting terms used in the posting's own words: N of M"
+  `ats.json` records "posting terms used in the posting's own words: N of M"
   instead, which is the thing a recruiter's search actually sees.
 - **A stuffing detector that trips above 35.** No threshold like that is
   documented for any of these systems. What is defensible is already here:
@@ -273,14 +268,12 @@ before anything changed. Here is what was adopted and what was not.
   single upload format. The PDF is text-based and tested to read back in order,
   which the write-up itself says modern systems handle.
 
-### The two resume copies
+### One resume copy
 
-| File | Layout | Use it for |
-|---|---|---|
-| `tailored_resume.pdf` | one column | uploading |
-| `resume_designed.pdf` | two columns | people — a referral, an email to a hiring manager, print |
-
-Both come from one markdown source, and an edit in the UI rebuilds both.
+Each run writes one resume, `tailored_resume.pdf`, in one column for upload.
+The two-column designed copy is no longer generated; `documents.py` can still
+render that layout, and `tests/test_documents.py` keeps the measurement of why
+it is not the upload copy.
 
 ## Eval design
 
@@ -313,25 +306,26 @@ behavior. Scoring only the verdict hides that.
 ## What a run costs
 
 Each run makes six to twelve model calls: one to four in the agent loop, up to
-three nested web-search summaries, and five or six in generation — the
-keyword extraction, the evidence map, the resume, the cover letter and the
-strategy, plus the rephrasing pass when the draft needs it. A run used to cost
+three nested web-search summaries, and four or five in generation — the
+keyword extraction, the evidence map, the resume and the cover letter, plus
+the rephrasing pass when the draft needs it. (A strategy brief was dropped,
+which removed one call.) A run used to cost
 more than a dollar; most of that was reasoning depth spent on steps that do
 not need it, search results re-billed on every turn, and a review pass on the
 resume. The levers, in the order they were applied:
 
 | Lever | What changed | Costs quality? |
 |---|---|---|
-| Per-step effort | Verdict and evidence map keep the default depth. Resume, letter, strategy and the rephrasing pass run at `medium`; search summaries, keyword extraction and lesson distillation at `low`. See `EFFORT` in `models.py`, and "Effort against caching" below for how that is delivered. | Not measurably for writing and extraction steps; the reasoning steps are untouched |
+| Per-step effort | Verdict and evidence map keep the default depth. Resume, letter and the rephrasing pass run at `medium`; search summaries, keyword extraction and lesson distillation at `low`. See `EFFORT` in `models.py`, and "Effort against caching" below for how that is delivered. | Not measurably for writing and extraction steps; the reasoning steps are untouched |
 | Search sub-calls | Two searches per query instead of three, a 200-word summary shape, `low` effort, and a 1,500-token cap. Their usage is now counted in the trace. | No — the agent reads a summary either way |
 | Run context cached | The posting and research sit in the system prompt behind a second cache marker, written once by the evidence-map call and read back by every later call, instead of travelling in the user turn at full price six times. | No |
 | Loop caching | The agent loop moves a cache marker to the newest user turn, so each turn reads the history it already sent. | No |
 | Priced trace | `models.py` carries the price table; the trace and the UI show dollars per run instead of "roughly $1". | No |
 | No review pass | The factuality review and the revision it could trigger are gone. The review ran at the default depth after the resume was written, so it was the costliest call after the evidence map, and it sat on the longest branch of the run. | Yes — see "Factual guardrails" |
 | Bank-aware first draft | The writers are told up front which of the posting's terms the bank uses, the same plain-Python check the rephrasing gate runs afterwards. A first draft that uses them lands nearer the target, so the second, full-resume rephrasing call fires less often. | No |
-| Bounded outputs | Output tokens cost five times input and set the pace. Every document waits for the evidence map, which is now at most 12 rows of short phrases. The strategy brief is bullets, about 700 words, with six interview questions. | Slightly: shorter internal documents, same facts |
+| Bounded outputs | Output tokens cost five times input and set the pace. Every document waits for the evidence map, which is now at most 12 rows of short phrases. | Slightly: shorter internal documents, same facts |
 | Hour-long bank cache | The experience bank and the agent's instructions are cached for an hour by default instead of five minutes. Postings run one after another are further apart than five minutes, so every run used to re-write the bank at 1.25x and never read it back. The first run of a sitting now writes it at 2x; every later run inside the hour reads it at 0.1x or less. | No |
-| Expiry guard | A cache entry lives five minutes from the start of the request that wrote it. If the evidence map runs past four minutes, one `max_tokens: 0` refresh goes out before the resume, letter and strategy start together — otherwise each of the three would re-write the prefix. | No |
+| Expiry guard | A cache entry lives five minutes from the start of the request that wrote it. If the evidence map runs past four minutes, one `max_tokens: 0` refresh goes out before the resume and letter start together — otherwise each would re-write the prefix. | No |
 
 ### Effort against caching
 
@@ -417,7 +411,7 @@ for every run, which is the figure to trust.
 - Four eval fixtures. Enough to catch regressions, not to measure quality.
 - The ATS score measures one filter — exact-term coverage — and nothing about
   whether a person will like the document. Treat a low score as a prompt to
-  read the report, not as a target.
+  read the resume against the posting, not as a target.
 - Tool-use behavior varies between runs on identical input.
 - Nothing checks a generated resume against the experience bank. The ground
   rules are instructions, not a verifier; read a resume before sending it.
@@ -457,8 +451,8 @@ progress rather than holding an HTTP request open.
 
 When it finishes you get the verdict, the reasoning, any searches the agent
 chose to make, the ATS score of the resume and the cover letter, what the run
-cost, and links to every document — the resume two ways, the cover letter,
-and three internal reports. Past applications stay listed down the
+cost, and links to every document — the resume, the cover letter and the
+evidence map. Past applications stay listed down the
 right-hand side with company, role, date, verdict and score, so months later
 you can tell what each set of documents was for.
 
@@ -528,9 +522,8 @@ distillation is swallowed, because an edit that cannot be learned from is still
 an edit that saved correctly.
 
 Output lands in `outputs/`, which is gitignored because generated applications
-contain personal information. The resume comes two ways — see "The two
-resume copies" above — and the cover letter as a finished PDF. The evidence
-map, strategy and ATS report render as denser internal reports.
+contain personal information. The resume and cover letter come as finished
+PDFs; the evidence map renders as a denser internal report.
 
 PDF rendering uses WeasyPrint. On Linux it installs from pip alone; on macOS it
 also needs its native text stack:

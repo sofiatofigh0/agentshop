@@ -64,7 +64,6 @@ FULL = HEAD + ("- Owned the product roadmap for the LLM evaluation suite used by
 
 EVIDENCE = "| Requirement | Priority | Evidence | Where | Metric | Strength | Gap |\n|-|-|-|-|-|-|-|\n| roadmap | HIGH | owned it | Acme | — | STRONG | — |\n"
 LETTER = "# Jane Example\nNew York · jane@example.com\n\nDear team,\n\nI owned the product roadmap.\n\nJane"
-STRATEGY = "## Recommendation\nAPPLY\n## Why\nFit.\n"
 
 
 def fake_usage():
@@ -78,7 +77,7 @@ class Fake:
 
     def __init__(self, resume=DRAFT, reworded=REWORDED):
         self.texts = {"evidence_map": EVIDENCE, "resume": resume, "phrasing": reworded,
-                      "cover_letter": LETTER, "strategy": STRATEGY}
+                      "cover_letter": LETTER}
         self.steps = []
         self.inputs = {}
         self.lock = threading.Lock()
@@ -133,20 +132,17 @@ class Pipeline(unittest.TestCase):
 
         self.assertEqual(package["ats"]["resume"], 75)
         self.assertEqual(package["ats"]["target"], 75)
-        self.assertEqual(package["generation_calls"], 6)  # 5 main + keywords
-        self.assertAlmostEqual(package["cost_usd"], round(6 * (1000 * 5 + 500 * 25) / 1e6, 4))
+        self.assertEqual(package["generation_calls"], 5)  # 4 main + keywords
+        self.assertAlmostEqual(package["cost_usd"], round(5 * (1000 * 5 + 500 * 25) / 1e6, 4))
 
         run_dir = package["run_dir"]
         self.assertEqual(sorted(f for f in os.listdir(run_dir) if f.endswith(".pdf")),
-                         ["application_strategy.pdf", "ats_report.pdf", "cover_letter.pdf",
-                          "evidence_map.pdf", "resume_designed.pdf", "tailored_resume.pdf"])
+                         ["cover_letter.pdf", "evidence_map.pdf", "tailored_resume.pdf"])
         for name in (gen.ATS_FILE, gen.SOURCES_FILE, "run.json"):
             self.assertTrue(os.path.isfile(os.path.join(run_dir, name)), name)
         self.assertEqual(set(package["files"]),
-                         {"resume", "resume_designed", "cover_letter", "evidence_map",
-                          "strategy", "ats_report"})
-        # sources.json names the upload copy only; the designed copy derives
-        # from it. The kept draft is the reworded one.
+                         {"resume", "cover_letter", "evidence_map"})
+        # The kept draft is the reworded one.
         with open(os.path.join(run_dir, gen.SOURCES_FILE)) as handle:
             sources = json.load(handle)
         self.assertEqual(sources["resume"]["file"], "tailored_resume.pdf")
@@ -172,35 +168,25 @@ class Pipeline(unittest.TestCase):
         fake = Fake()
         package = self.run_pipeline(fake)
         self.assertEqual(sorted(set(fake.steps)),
-                         ["cover_letter", "evidence_map", "phrasing", "resume", "strategy"])
+                         ["cover_letter", "evidence_map", "phrasing", "resume"])
         self.assertFalse(os.path.exists(os.path.join(package["run_dir"], "factuality_review.pdf")))
 
-    def test_a_failed_designed_copy_never_costs_the_run(self):
-        """The designed copy is rendered after every model call has been paid
-        for, so a failure there must leave the rest of the run intact."""
-        real_fit = gen.fit_pdf
-
-        def fit(markdown_text, path, style, **kwargs):
-            if style == "resume_designed":
-                raise RuntimeError("layout broke")
-            return real_fit(markdown_text, path, style, **kwargs)
-
-        with mock.patch.object(gen, "fit_pdf", fit):
-            package = self.run_pipeline(Fake())
-        run_dir = package["run_dir"]
-        self.assertFalse(os.path.exists(os.path.join(run_dir, "resume_designed.pdf")))
-        for name in ("tailored_resume.pdf", "cover_letter.pdf", "ats_report.pdf",
-                     "run.json", gen.SOURCES_FILE):
-            self.assertTrue(os.path.isfile(os.path.join(run_dir, name)), name)
-        self.assertNotIn("resume_designed", package["files"])
-        self.assertTrue(any("resume_designed.pdf could not be written" in line
-                            for line in self.progress))
+    def test_only_the_three_kept_documents_are_written(self):
+        """No strategy brief, no ATS report, no designed resume — and no call
+        is spent on the strategy."""
+        fake = Fake()
+        package = self.run_pipeline(fake)
+        self.assertNotIn("strategy", fake.steps)
+        for gone in ("application_strategy.pdf", "ats_report.pdf", "resume_designed.pdf"):
+            self.assertFalse(os.path.exists(os.path.join(package["run_dir"], gone)), gone)
+        # The score survives without its report.
+        self.assertTrue(os.path.isfile(os.path.join(package["run_dir"], gen.ATS_FILE)))
 
     def test_the_map_s_version_reaches_every_writer_and_the_record(self):
         fake = Fake()
         fake.texts["evidence_map"] = "RESUME VERSION: ai_pm\n\n" + EVIDENCE
         package = self.run_pipeline(fake)
-        for step in ("resume", "cover_letter", "strategy"):
+        for step in ("resume", "cover_letter"):
             self.assertIn("RESUME VERSION FOR THIS RUN: ai_pm", fake.inputs[step][0], step)
         # The choice rides on the step instructions, never the cached prefix.
         self.assertNotIn("RESUME VERSION FOR THIS RUN", gen.STABLE_PREFIX)
@@ -209,7 +195,7 @@ class Pipeline(unittest.TestCase):
         with open(os.path.join(package["run_dir"], "run.json")) as handle:
             self.assertEqual(json.load(handle)["resume_version"]["version"], "ai_pm")
         self.assertIn("resume version: AI Product Manager", self.progress)
-        self.assertEqual(package["generation_calls"], 6)   # no extra call for routing
+        self.assertEqual(package["generation_calls"], 5)   # no extra call for routing
 
     def test_a_silent_map_falls_back_to_keywords(self):
         fake = Fake()
@@ -223,6 +209,7 @@ class Pipeline(unittest.TestCase):
         self.assertIn('"deployment_strategist"', gen.STABLE_PREFIX)
         self.assertIn("RESUME VERSION:", gen.EVIDENCE_MAP_PROMPT)
         self.assertIn("## Selected experience", gen.EVIDENCE_MAP_PROMPT)
+        self.assertIn("## Claims to check before sending", gen.EVIDENCE_MAP_PROMPT)
 
     def test_unconfirmed_claims_never_reach_the_model(self):
         for blocked in ("18% mobile buyer retention", "48 hours to 24 hours",
@@ -234,7 +221,7 @@ class Pipeline(unittest.TestCase):
         package = self.run_pipeline(fake)
         self.assertNotIn("phrasing", fake.steps)
         self.assertEqual(package["ats"]["resume"], 100)
-        self.assertEqual(package["generation_calls"], 5)
+        self.assertEqual(package["generation_calls"], 4)
 
     def test_no_rephrasing_when_there_is_nothing_honest_to_offer(self):
         """No variant on the page and nothing in the bank: no call is spent."""
@@ -271,7 +258,7 @@ class Pipeline(unittest.TestCase):
         package = self.run_pipeline(fake, extract=broken)
         self.assertNotIn("phrasing", fake.steps)
         self.assertEqual(package["ats"], {"resume": None, "cover_letter": None, "target": 75})
-        self.assertTrue(os.path.isfile(os.path.join(package["run_dir"], "ats_report.pdf")))
+        self.assertTrue(os.path.isfile(os.path.join(package["run_dir"], "tailored_resume.pdf")))
         self.assertTrue(any("keyword extraction failed" in line for line in self.progress))
         self.assertNotIn("ATS KEYWORDS", fake.inputs["resume"][0])
 
@@ -285,7 +272,7 @@ class Pipeline(unittest.TestCase):
         self.assertNotIn("JD text", user)
         self.assertIn("ATS KEYWORDS", instructions)
         self.assertIn("ATS KEYWORDS", fake.inputs["cover_letter"][0])
-        self.assertNotIn("ATS KEYWORDS", fake.inputs["strategy"][0])
+        self.assertNotIn("ATS KEYWORDS", fake.inputs["evidence_map"][0])
 
     def test_writers_are_told_up_front_which_terms_the_bank_uses(self):
         """Fewer rephrasing calls: the first draft already knows the easy wins."""
@@ -305,8 +292,6 @@ class Pipeline(unittest.TestCase):
         flat = lambda text: " ".join(text.split())
         self.assertIn("At most 12 rows", flat(gen.EVIDENCE_MAP_PROMPT))
         self.assertIn("Every cell is a phrase, not a sentence", flat(gen.EVIDENCE_MAP_PROMPT))
-        self.assertIn("give six", flat(gen.STRATEGY_PROMPT))
-        self.assertIn("about 700 words in all", flat(gen.STRATEGY_PROMPT))
 
     def test_stretch_brief_rides_on_instructions(self):
         fake = Fake(resume=FULL)
@@ -344,7 +329,7 @@ class CacheGuards(Pipeline):
         self.assertIn("JD text", refresh.call_args.args[0])  # the run context
         self.assertTrue(any("refreshed the prompt cache" in line for line in self.progress))
         # The refresh is a call like any other and is priced with the rest.
-        self.assertEqual(package["generation_calls"], 7)
+        self.assertEqual(package["generation_calls"], 6)
 
     def test_a_fast_evidence_map_sends_no_refresh(self):
         refresh = mock.Mock(return_value=fake_usage())
@@ -361,7 +346,7 @@ class CacheGuards(Pipeline):
         """A silent prefix rewrite costs money and says nothing unless asked."""
         package = self.run_pipeline(Fake())   # every usage reads 0 cached tokens
         self.assertEqual(sorted(package["cache_misses"]),
-                         ["cover letter", "phrasing", "resume", "strategy"])
+                         ["cover letter", "phrasing", "resume"])
         self.assertTrue(any(line.startswith("cache: resume read nothing")
                             for line in self.progress))
 
@@ -457,7 +442,7 @@ class CallShape(unittest.TestCase):
     def test_a_sweep_pins_effort_at_the_top_level_for_every_step(self):
         with mock.patch.dict(os.environ, {"ANTHROPIC_EFFORT": "low"}):
             sent = []
-            for step in ("evidence_map", "resume", "strategy"):
+            for step in ("evidence_map", "resume", "cover_letter"):
                 client, _ = self.call(step)
                 call = client.calls[-1]
                 self.assertFalse(call["beta"])
